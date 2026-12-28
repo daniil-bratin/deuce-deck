@@ -1,0 +1,261 @@
+/* Sizes are for a 1920 x 1080 screen; the panel scales them to the window. */
+
+.table {
+    flex-grow: 1;
+    flex-direction: row;
+    background-color: rgb(20, 92, 52);
+    background-image: url("Felt.png");
+    background-repeat: repeat repeat;
+    background-size: 256px 256px;
+    color: rgb(235, 240, 230);
+}
+
+.side {
+    flex-shrink: 0;
+    align-items: center;
+    padding: 24px 16px;
+    background-color: rgba(0, 0, 0, 0.16);
+}
+.side--left { width: 300px; }
+.side--right { width: 340px; }
+
+.centre { flex-grow: 1; flex-basis: 0; padding: 0 32px; }
+
+.heading {
+    font-size: 22px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+    margin: 6px 0;
+    color: rgba(235, 240, 230, 0.8);
+}
+.heading--active { color: rgb(255, 214, 92); }
+.count { font-size: 30px; -unity-font-style: bold; margin: 2px 0 10px 0; }
+
+.slot {
+    width: 134px;
+    height: 186px;
+    border-width: 2px;
+    border-radius: 12px;
+    border-color: rgba(255, 255, 255, 0.3);
+}
+
+/* Status line and messages */
+
+.status {
+    flex-shrink: 0;
+    align-self: stretch;
+    margin: 0;
+    padding: 14px 16px;
+    border-radius: 14px;
+    background-color: rgba(0, 0, 0, 0.32);
+    font-size: 26px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+    white-space: normal;
+}
+
+.log {
+    flex-grow: 1;
+    flex-basis: 0;
+    align-self: stretch;
+    /* Newest line first, from the bottom up. Lines that do not fit wrap into
+       a second column outside the area, so no line is cut in half. */
+    flex-direction: column-reverse;
+    flex-wrap: wrap;
+    overflow: hidden;
+    margin: 12px 0;
+}
+.log__line {
+    width: 100%;
+    flex-shrink: 0;
+    margin: 0;
+    padding: 3px 0;
+    font-size: 21px;
+    white-space: normal;
+}
+
+/* Buttons and playable cards */
+
+.actions {
+    flex-shrink: 0;
+    flex-direction: row;
+    justify-content: center;
+    height: 60px;
+    margin: 8px 0 30px 0;
+}
+.action {
+    margin: 0 10px;
+    padding: 0 30px;
+    border-width: 0;
+    border-radius: 10px;
+    font-size: 26px;
+    -unity-font-style: bold;
+    color: rgb(40, 32, 8);
+    background-color: rgb(255, 214, 92);
+}
+.action:hover { background-color: rgb(255, 230, 150); }
+.action:active { background-color: rgb(226, 180, 64); }
+
+.card.playable, .playable .card { border-width: 4px; border-color: rgb(255, 196, 40); }
+.playable:hover { translate: 0 -10px; }
+/* Picked, but not played yet. The space below the buttons leaves room for it. */
+.selected, .selected:hover { translate: 0 -26px; }
+.hand--opponent .playable:hover { translate: 0 10px; }
+
+.quiet-button {
+    flex-shrink: 0;
+    margin: 8px 0 0 0;
+    padding: 8px 18px;
+    border-width: 2px;
+    border-radius: 10px;
+    border-color: rgba(235, 240, 230, 0.4);
+    background-color: rgba(0, 0, 0, 0);
+    color: rgb(235, 240, 230);
+    font-size: 20px;
+}
+.quiet-button:hover { background-color: rgba(255, 255, 255, 0.12); }
+
+/* Start, pass, confirm and win screens. Opaque, so that hidden cards stay
+   hidden, except for the last two, which leave the table visible. */
+
+.screen {
+    position: absolute;
+    left: 0; right: 0; top: 0; bottom: 0;
+    align-items: center;
+    justify-content: center;
+    background-color: rgb(14, 62, 36);
+}
+.screen--over-table { background-color: rgba(0, 0, 0, 0.4); }
+.screen__panel {
+    align-items: center;
+    padding: 40px 72px;
+    border-radius: 24px;
+    background-color: rgb(14, 62, 36);
+}
+.screen__title { font-size: 72px; -unity-font-style: bold; margin-bottom: 28px; }
+.screen__title--success { color: rgb(130, 226, 140); }
+.screen__title--failure { color: rgb(255, 138, 122); }
+.screen--dice .screen__panel { min-width: 1040px; }
+.screen__dice { display: none; flex-direction: row; }
+.screen--dice .screen__dice { display: flex; }
+.screen__die { align-items: center; }
+.screen__die--second, .screen__die-owner { display: none; }
+.screen--two-dice .screen__die--second, .screen--two-dice .screen__die-owner { display: flex; }
+.screen__die-owner {
+    margin: -8px 0 32px 0;
+    font-size: 34px;
+    -unity-font-style: bold;
+}
+.rolling-die {
+    width: 170px;
+    height: 170px;
+    margin: 48px 40px 36px 40px;
+    border-radius: 30px;
+    background-color: rgb(252, 252, 248);
+    color: rgb(30, 30, 30);
+}
+.screen__message { font-size: 28px; margin: 4px 0; -unity-text-align: middle-center; }
+.screen__actions { height: 84px; margin: 44px 0 20px 0; }
+.screen__actions .action { font-size: 36px; padding: 0 64px; }
+
+/* Hands */
+
+.hand { flex-shrink: 0; }
+.hand .card-strip { min-height: 182px; }
+.hand--opponent { padding-top: 14px; }
+.hand--player { padding-bottom: 14px; }
+
+.card-strip { flex-direction: row; justify-content: center; }
+
+/* Cards in play */
+
+.middle { flex-grow: 1; flex-basis: 0; justify-content: center; }
+.play-area { flex-direction: row; flex-wrap: wrap; justify-content: center; }
+.play-group { flex-direction: row; margin: 8px 14px; padding-bottom: 28px; }
+.play { flex-direction: row; }
+.play--defence { margin-left: -48px; top: 28px; }
+
+.play-area .card { width: 112px; height: 156px; }
+
+/* Cards */
+
+.card {
+    flex-shrink: 0;
+    width: 130px;
+    height: 182px;
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: rgb(120, 120, 120);
+    background-color: rgb(255, 255, 255);
+}
+.card--stacked { position: absolute; left: 0; top: 0; }
+.card--red { color: rgb(200, 24, 32); }
+.card--black { color: rgb(24, 24, 28); }
+
+.card--back { padding: 8px; }
+.card__back-pattern {
+    flex-grow: 1;
+    border-radius: 6px;
+    border-width: 4px;
+    border-color: rgb(226, 180, 88);
+    background-color: rgb(128, 24, 36);
+}
+
+.card__corner { position: absolute; width: 34px; align-items: center; }
+.card__corner--top { left: 5px; top: 4px; }
+.card__corner--bottom { right: 5px; bottom: 4px; rotate: 180deg; }
+.card__corner .suit { width: 18px; height: 18px; }
+.card__rank {
+    margin: 0;
+    padding: 0;
+    font-size: 28px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+}
+
+.card__centre {
+    position: absolute;
+    left: 0; right: 0; top: 0; bottom: 0;
+    align-items: center;
+    justify-content: center;
+}
+.card__centre .suit { width: 52px; height: 52px; }
+.card__court { margin: 0; padding: 0; font-size: 56px; -unity-font-style: bold; }
+.card__centre--court .suit { width: 30px; height: 30px; }
+
+/* DEUCED: one card with a different card in each half */
+
+.pair { flex-direction: column; flex-shrink: 0; }
+.pair .card--half { width: 130px; height: 91px; }
+.play-area .pair .card--half { width: 112px; height: 78px; }
+.pair .card--top {
+    border-bottom-width: 0;
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+}
+.pair .card--bottom {
+    border-top-width: 2px;
+    border-top-color: rgb(150, 150, 150);
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+}
+
+/* Rank and owner stay on the left, where an overlapping defence leaves them visible. */
+.card--half .card__corner--top { flex-direction: row; width: auto; }
+.card--half .card__corner--bottom, .card--half .card__court { display: none; }
+.card--half .card__corner .suit { margin-left: 2px; }
+.card--half .card__centre { left: 50%; }
+.card--half .card__centre .suit { width: 44px; height: 44px; }
+.card__owner {
+    position: absolute;
+    left: 5px;
+    bottom: 5px;
+    margin: 0;
+    padding: 1px 7px;
+    border-radius: 6px;
+    font-size: 16px;
+    -unity-font-style: bold;
+    color: rgb(255, 255, 255);
+}
+.card__owner--p1 { background-color: rgb(36, 92, 176); }
+.card__owner--p2 { background-color: rgb(176, 96, 16); }

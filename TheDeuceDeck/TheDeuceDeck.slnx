@@ -1,0 +1,6 @@
+﻿<Solution>
+  <Project Path="TheDeucesDeck.csproj" />
+  <Project Path="TheDeucesDeck.EditMode.Tests.csproj" />
+  <Project Path="TheDeucesDeck.UI.csproj" />
+  <Project Path="Unity.2D.Welcome.csproj" />
+</Solution>

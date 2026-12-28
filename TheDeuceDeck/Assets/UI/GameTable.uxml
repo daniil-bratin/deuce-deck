@@ -1,0 +1,51 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:deuce="TheDeucesDeck.UI">
+    <Style src="GameTable.uss" />
+    <ui:VisualElement name="table" class="table">
+        <ui:VisualElement name="left" class="side side--left">
+            <ui:Label text="DECK" class="heading" />
+            <ui:VisualElement name="deck" class="slot" />
+            <ui:Label name="deck-count" class="count" />
+            <ui:Label text="DISCARD" class="heading" />
+            <ui:VisualElement name="discard" class="slot" />
+            <ui:Label name="discard-count" class="count" />
+        </ui:VisualElement>
+        <ui:VisualElement name="centre" class="centre">
+            <ui:VisualElement class="hand hand--opponent">
+                <ui:Label name="opponent-name" class="heading" />
+                <deuce:CardStrip name="opponent-hand" />
+            </ui:VisualElement>
+            <ui:VisualElement class="middle">
+                <ui:VisualElement name="play-area" class="play-area" />
+            </ui:VisualElement>
+            <ui:VisualElement name="actions" class="actions" />
+            <ui:VisualElement class="hand hand--player">
+                <deuce:CardStrip name="player-hand" />
+                <ui:Label name="player-name" class="heading" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement name="right" class="side side--right">
+            <ui:Label name="status" class="status" />
+            <ui:VisualElement name="log" class="log" />
+            <ui:Button name="hands-switch" class="quiet-button" />
+            <ui:Button name="restart" text="New game" class="quiet-button" />
+        </ui:VisualElement>
+        <ui:VisualElement name="screen" class="screen">
+            <ui:VisualElement class="screen__panel">
+                <ui:Label name="screen-title" class="screen__title" />
+                <ui:VisualElement class="screen__dice">
+                    <ui:VisualElement class="screen__die">
+                        <deuce:DieView name="screen-die" />
+                        <ui:Label text="Player 1" class="screen__die-owner" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="screen__die screen__die--second">
+                        <deuce:DieView name="screen-second-die" />
+                        <ui:Label text="Player 2" class="screen__die-owner" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement name="screen-messages" />
+                <ui:VisualElement name="screen-actions" class="actions screen__actions" />
+                <ui:Button name="screen-hands-switch" class="quiet-button" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

@@ -1,0 +1,67 @@
+using TheDeucesDeck.GameFlow;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace TheDeucesDeck.UI
+{
+    /// <summary>Connects the game to the table in the scene.</summary>
+    [RequireComponent(typeof(UIDocument))]
+    public sealed class GameTable : MonoBehaviour
+    {
+        [SerializeField, Min(0)]
+        [Tooltip("Seconds before each computer move, after the cards have stopped.")]
+        private float _computerMoveDelay = 1f;
+
+        [SerializeField, Min(0)]
+        [Tooltip("Seconds a card takes to slide to its place. Zero turns this off.")]
+        private float _cardMoveSeconds = 0.35f;
+
+        [SerializeField, Min(0)]
+        [Tooltip("Seconds the dice roll for HEX and at the start of a game. Zero shows the result at once.")]
+        private float _dieRollSeconds = 1.5f;
+
+        private GameTableView _view;
+        private VisualElement _root;
+        private IVisualElementScheduledItem _computerMove;
+
+        public GameTableController Controller { get; private set; }
+
+        private void OnEnable()
+        {
+            Controller ??= new GameTableController(() => GameSession.CreateNew());
+
+            // UIDocument rebuilds its elements whenever it is enabled.
+            _root = GetComponent<UIDocument>().rootVisualElement;
+            _view = new GameTableView(_root) 
+            {
+                CardMoveSeconds = _cardMoveSeconds,
+                DieRollSeconds = _dieRollSeconds
+            };
+            _view.CardClicked += Controller.ClickCard;
+            _view.PairClicked += Controller.ClickPair;
+            _view.ActionClicked += Controller.Press;
+            _view.HandsSwitchClicked += Controller.ToggleHands;
+            _view.NewGameRequested += Controller.RequestNewGame;
+            Controller.Changed += Render;
+            Render();
+        }
+
+        private void OnDisable()
+        {
+            Controller.Changed -= Render;
+            _computerMove?.Pause();
+        }
+
+        private void Render()
+        {
+            _view.Render(Controller.Display);
+
+            // Any change restarts the wait, so at most one move is ever pending.
+            _computerMove?.Pause();
+            _computerMove = Controller.Display.IsComputerTurn
+                ? _root.schedule.Execute(Controller.PlayComputerMove)
+                    .StartingIn((long)((_computerMoveDelay + _view.MovementSeconds) * 1000))
+                : null;
+        }
+    }
+}
