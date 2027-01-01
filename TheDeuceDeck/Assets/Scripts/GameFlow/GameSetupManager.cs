@@ -65,16 +65,15 @@ namespace TheDeucesDeck.GameFlow
 
             gameState.SetInitialRoles(PlayerId.Player1, PlayerId.Player2);
 
-            DrawNormalCards(gameState, PlayerId.Player1, 4);
-            DrawNormalCards(gameState, PlayerId.Player2, 4);
+            DrawNormalCards(gameState, PlayerId.Player1, GameRules.InitialNormalCards);
+            DrawNormalCards(gameState, PlayerId.Player2, GameRules.InitialNormalCards);
 
-            Card player1A = DrawNextCard();
-            Card player1B = DrawNextCard();
-            Card player2A = DrawNextCard();
-            Card player2B = DrawNextCard();
-
-            AddInitialTablePair(gameState, 1, player1A, player2A);
-            AddInitialTablePair(gameState, 2, player1B, player2B);
+            // Player1 draws all of their halves first, then Player2.
+            var player1Halves = new Card[GameRules.DeucedPairs];
+            for (int i = 0; i < player1Halves.Length; i++)
+                player1Halves[i] = DrawNextCard();
+            for (int i = 0; i < player1Halves.Length; i++)
+                AddInitialTablePair(gameState, i + 1, player1Halves[i], DrawNextCard());
 
             ValidateInitialState(gameState);
 
@@ -155,10 +154,10 @@ namespace TheDeucesDeck.GameFlow
 
         private static void ValidateInitialState(GameState gameState)
         {
-            if (gameState.Player1.NormalCardCount != 4 ||
-                gameState.Player2.NormalCardCount != 4 ||
-                gameState.TableDeucedPairs.Count != 2 ||
-                gameState.DrawPileCount != 24 ||
+            if (gameState.Player1.NormalCardCount != GameRules.InitialNormalCards ||
+                gameState.Player2.NormalCardCount != GameRules.InitialNormalCards ||
+                gameState.TableDeucedPairs.Count != GameRules.DeucedPairs ||
+                gameState.DrawPileCount != DeckManager.TotalDeckSize - 2 * GameRules.HandSize ||
                 gameState.DiscardPile.Count != 0 ||
                 gameState.TableNormalCards.Count != 0)
             {
@@ -167,12 +166,12 @@ namespace TheDeucesDeck.GameFlow
             }
 
             if (gameState.GetPlayerCardCountIncludingTableDeucedParticipation(
-                    PlayerId.Player1) != 6 ||
+                    PlayerId.Player1) != GameRules.HandSize ||
                 gameState.GetPlayerCardCountIncludingTableDeucedParticipation(
-                    PlayerId.Player2) != 6)
+                    PlayerId.Player2) != GameRules.HandSize)
             {
                 throw new InvalidOperationException(
-                    "Each player must have six cards including table DEUCED participation.");
+                    $"Each player must have {GameRules.HandSize} cards including table DEUCED participation.");
             }
 
             if (gameState.InitialAttacker != PlayerId.Player1 ||

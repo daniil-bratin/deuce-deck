@@ -126,15 +126,18 @@ namespace TheDeucesDeck.UI
                 ? $"{CardName(e.Card.Value)} returns to {names[e.To.Value.Player.Value]}"
                 : null;
 
-        /// <summary>Names the pair created from the deck, or returns null.</summary>
-        public static string DescribeNewPair(IEnumerable<GameEvent> events)
+        /// <summary>Names the DEUCED cards created from the deck, or returns null.</summary>
+        public static string DescribeNewPairs(IEnumerable<GameEvent> events)
         {
             // The two halves are always dealt one after the other.
             string[] ranks = events
                 .Where(e => e.Type == GameEventType.CardMoved &&
                     e.From.Value.Zone == CardZone.DrawPile && e.To.Value.Zone == CardZone.TablePair)
                 .Select(e => Rank(e.Card.Value.Rank)).ToArray();
-            return ranks.Length == 0 ? null : $"New DEUCED pair: {string.Join("/", ranks)}";
+            return ranks.Length == 0
+                ? null
+                : "New DEUCED: " + string.Join(", ", Enumerable.Range(0, ranks.Length / 2)
+                    .Select(i => $"{ranks[2 * i]}/{ranks[2 * i + 1]}"));
         }
 
         public static string AttackResult(GameEvent attackEnded, PlayerNames names = default) =>

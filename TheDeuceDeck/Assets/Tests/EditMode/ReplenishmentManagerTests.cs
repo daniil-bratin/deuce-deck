@@ -10,11 +10,11 @@ namespace TheDeucesDeck.Tests.EditMode
     public sealed class ReplenishmentManagerTests
     {
         [Test]
-        public void AttackerReplenishesToSixIncludingTablePairParticipation()
+        public void AttackerReplenishesToHandSizeIncludingTablePairs()
         {
-            GameState state = CreateGameWithTablePair();
-            GiveNormalCards(state, PlayerId.Player1, 4);
-            GiveNormalCards(state, PlayerId.Player2, 5);
+            GameState state = CreateGameWithTablePairs();
+            GiveNormalCards(state, PlayerId.Player1, 2);
+            GiveNormalCards(state, PlayerId.Player2, 3);
             EndAttack(state);
 
             ReplenishmentResult result = new ReplenishmentManager(state)
@@ -22,16 +22,16 @@ namespace TheDeucesDeck.Tests.EditMode
 
             Assert.That(result.AttackerNormalCardsDrawn, Is.EqualTo(1));
             Assert.That(result.DefenderNormalCardsDrawn, Is.Zero);
-            Assert.That(result.AttackerFinalCardCount, Is.EqualTo(6));
-            Assert.That(result.DefenderFinalCardCount, Is.EqualTo(6));
+            Assert.That(result.AttackerFinalCardCount, Is.EqualTo(7));
+            Assert.That(result.DefenderFinalCardCount, Is.EqualTo(7));
         }
 
         [Test]
-        public void DefenderReplenishesToSixIndependently()
+        public void DefenderReplenishesToHandSizeIndependently()
         {
-            GameState state = CreateGameWithTablePair();
-            GiveNormalCards(state, PlayerId.Player1, 5);
-            GiveNormalCards(state, PlayerId.Player2, 4);
+            GameState state = CreateGameWithTablePairs();
+            GiveNormalCards(state, PlayerId.Player1, 3);
+            GiveNormalCards(state, PlayerId.Player2, 2);
             EndAttack(state);
 
             ReplenishmentResult result = new ReplenishmentManager(state)
@@ -39,35 +39,16 @@ namespace TheDeucesDeck.Tests.EditMode
 
             Assert.That(result.AttackerNormalCardsDrawn, Is.Zero);
             Assert.That(result.DefenderNormalCardsDrawn, Is.EqualTo(1));
-            Assert.That(result.AttackerFinalCardCount, Is.EqualTo(6));
-            Assert.That(result.DefenderFinalCardCount, Is.EqualTo(6));
+            Assert.That(result.AttackerFinalCardCount, Is.EqualTo(7));
+            Assert.That(result.DefenderFinalCardCount, Is.EqualTo(7));
         }
 
         [Test]
-        public void ExistingTableDeucedParticipationCountsTowardSix()
+        public void ExistingTableDeucedParticipationCountsTowardHandSize()
         {
-            GameState state = CreateGameWithTablePair();
-            GiveNormalCards(state, PlayerId.Player1, 5);
-            GiveNormalCards(state, PlayerId.Player2, 5);
-            EndAttack(state);
-            int pileBefore = state.DrawPileCount;
-
-            ReplenishmentResult result = new ReplenishmentManager(state)
-                .ReplenishAfterAttack(PlayerId.Player1, PlayerId.Player2);
-
-            Assert.That(result.AttackerNormalCardsDrawn, Is.Zero);
-            Assert.That(result.DefenderNormalCardsDrawn, Is.Zero);
-            Assert.That(result.AttackerFinalCardCount, Is.EqualTo(6));
-            Assert.That(result.DefenderFinalCardCount, Is.EqualTo(6));
-            Assert.That(result.RemainingDrawPileCount, Is.EqualTo(pileBefore));
-        }
-
-        [Test]
-        public void PlayersAtOrAboveSixDrawNothing()
-        {
-            GameState state = CreateGameWithTablePair();
-            GiveNormalCards(state, PlayerId.Player1, 6);
-            GiveNormalCards(state, PlayerId.Player2, 7);
+            GameState state = CreateGameWithTablePairs();
+            GiveNormalCards(state, PlayerId.Player1, 3);
+            GiveNormalCards(state, PlayerId.Player2, 3);
             EndAttack(state);
             int pileBefore = state.DrawPileCount;
 
@@ -77,16 +58,35 @@ namespace TheDeucesDeck.Tests.EditMode
             Assert.That(result.AttackerNormalCardsDrawn, Is.Zero);
             Assert.That(result.DefenderNormalCardsDrawn, Is.Zero);
             Assert.That(result.AttackerFinalCardCount, Is.EqualTo(7));
-            Assert.That(result.DefenderFinalCardCount, Is.EqualTo(8));
+            Assert.That(result.DefenderFinalCardCount, Is.EqualTo(7));
+            Assert.That(result.RemainingDrawPileCount, Is.EqualTo(pileBefore));
+        }
+
+        [Test]
+        public void PlayersAtOrAboveHandSizeDrawNothing()
+        {
+            GameState state = CreateGameWithTablePairs();
+            GiveNormalCards(state, PlayerId.Player1, 4);
+            GiveNormalCards(state, PlayerId.Player2, 5);
+            EndAttack(state);
+            int pileBefore = state.DrawPileCount;
+
+            ReplenishmentResult result = new ReplenishmentManager(state)
+                .ReplenishAfterAttack(PlayerId.Player1, PlayerId.Player2);
+
+            Assert.That(result.AttackerNormalCardsDrawn, Is.Zero);
+            Assert.That(result.DefenderNormalCardsDrawn, Is.Zero);
+            Assert.That(result.AttackerFinalCardCount, Is.EqualTo(8));
+            Assert.That(result.DefenderFinalCardCount, Is.EqualTo(9));
             Assert.That(result.RemainingDrawPileCount, Is.EqualTo(pileBefore));
         }
 
         [Test]
         public void PlayersReplenishIndependentlyToTheirOwnNeeds()
         {
-            GameState state = CreateGameWithTablePair();
-            GiveNormalCards(state, PlayerId.Player1, 4); // 5 including pair
-            GiveNormalCards(state, PlayerId.Player2, 3); // 4 including pair
+            GameState state = CreateGameWithTablePairs();
+            GiveNormalCards(state, PlayerId.Player1, 2); // 6 including pairs
+            GiveNormalCards(state, PlayerId.Player2, 1); // 5 including pairs
             EndAttack(state);
 
             ReplenishmentResult result = new ReplenishmentManager(state)
@@ -94,16 +94,16 @@ namespace TheDeucesDeck.Tests.EditMode
 
             Assert.That(result.AttackerNormalCardsDrawn, Is.EqualTo(1));
             Assert.That(result.DefenderNormalCardsDrawn, Is.EqualTo(2));
-            Assert.That(result.AttackerFinalCardCount, Is.EqualTo(6));
-            Assert.That(result.DefenderFinalCardCount, Is.EqualTo(6));
+            Assert.That(result.AttackerFinalCardCount, Is.EqualTo(7));
+            Assert.That(result.DefenderFinalCardCount, Is.EqualTo(7));
         }
 
         [Test]
         public void EmptyDrawPileReturnsResultWithoutThrowing()
         {
-            GameState state = CreateGameWithTablePair();
-            GiveNormalCards(state, PlayerId.Player1, 2);
-            GiveNormalCards(state, PlayerId.Player2, 2);
+            GameState state = CreateGameWithTablePairs();
+            GiveNormalCards(state, PlayerId.Player1, 0);
+            GiveNormalCards(state, PlayerId.Player2, 0);
             DiscardUntilDrawPileCount(state, 0);
             EndAttack(state);
 
@@ -120,9 +120,9 @@ namespace TheDeucesDeck.Tests.EditMode
         [Test]
         public void PartialReplenishmentUsesAvailableCardsInAttackerThenDefenderOrder()
         {
-            GameState state = CreateGameWithTablePair();
-            GiveNormalCards(state, PlayerId.Player1, 4);
-            GiveNormalCards(state, PlayerId.Player2, 4);
+            GameState state = CreateGameWithTablePairs();
+            GiveNormalCards(state, PlayerId.Player1, 2);
+            GiveNormalCards(state, PlayerId.Player2, 2);
             DiscardUntilDrawPileCount(state, 1);
             EndAttack(state);
 
@@ -131,8 +131,8 @@ namespace TheDeucesDeck.Tests.EditMode
 
             Assert.That(result.AttackerNormalCardsDrawn, Is.EqualTo(1));
             Assert.That(result.DefenderNormalCardsDrawn, Is.Zero);
-            Assert.That(result.AttackerFinalCardCount, Is.EqualTo(6));
-            Assert.That(result.DefenderFinalCardCount, Is.EqualTo(5));
+            Assert.That(result.AttackerFinalCardCount, Is.EqualTo(7));
+            Assert.That(result.DefenderFinalCardCount, Is.EqualTo(6));
             Assert.That(result.LimitedByDeckExhaustion, Is.True);
             Assert.That(result.RemainingDrawPileCount, Is.Zero);
         }
@@ -141,8 +141,8 @@ namespace TheDeucesDeck.Tests.EditMode
         public void InsufficientCardsSkipPairCreationWithoutCreatingOneHalf()
         {
             GameState state = CreateGame();
-            GiveNormalCards(state, PlayerId.Player1, 6);
-            GiveNormalCards(state, PlayerId.Player2, 6);
+            GiveNormalCards(state, PlayerId.Player1, 7);
+            GiveNormalCards(state, PlayerId.Player2, 7);
             DiscardUntilDrawPileCount(state, 1);
             EndAttack(state);
 
@@ -150,18 +150,18 @@ namespace TheDeucesDeck.Tests.EditMode
                 .ReplenishAfterAttack(PlayerId.Player1, PlayerId.Player2);
 
             Assert.That(result.DeucedStatus, Is.EqualTo(DeucedMaintenanceStatus.SkippedInsufficientCards));
-            Assert.That(result.CreatedPairId, Is.Null);
+            Assert.That(result.CreatedPairCount, Is.Zero);
             Assert.That(state.TableDeucedPairs, Is.Empty);
             Assert.That(result.RemainingDrawPileCount, Is.EqualTo(1));
             Assert.That(result.LimitedByDeckExhaustion, Is.True);
         }
 
         [Test]
-        public void CreatesOwnedSharedPairOnTableWhenNoPairRemains()
+        public void CreatesOwnedSharedPairsOnTableWhenNoneRemain()
         {
             GameState state = CreateGame();
-            GiveNormalCards(state, PlayerId.Player1, 3);
-            GiveNormalCards(state, PlayerId.Player2, 3);
+            GiveNormalCards(state, PlayerId.Player1, 4);
+            GiveNormalCards(state, PlayerId.Player2, 4);
             EndAttack(state);
             Card expectedAttackerHalf = state.DrawPile[0];
             Card expectedDefenderHalf = state.DrawPile[1];
@@ -170,8 +170,8 @@ namespace TheDeucesDeck.Tests.EditMode
                 .ReplenishAfterAttack(PlayerId.Player1, PlayerId.Player2);
 
             Assert.That(result.DeucedStatus, Is.EqualTo(DeucedMaintenanceStatus.Created));
-            Assert.That(result.CreatedPairId, Is.EqualTo(1));
-            Assert.That(state.TableDeucedPairs.Count, Is.EqualTo(1));
+            Assert.That(result.CreatedPairCount, Is.EqualTo(4));
+            Assert.That(state.TableDeucedPairs.Count, Is.EqualTo(4));
             DeucedPair pair = state.TableDeucedPairs[0];
             Assert.That(pair.FirstHalf, Is.EqualTo(expectedAttackerHalf));
             Assert.That(pair.FirstOwner, Is.EqualTo(PlayerId.Player1));
@@ -184,11 +184,9 @@ namespace TheDeucesDeck.Tests.EditMode
         }
 
         [Test]
-        public void ExistingTablePairPreventsCreatingAnother()
+        public void FourTablePairsPreventCreatingAnother()
         {
-            GameState state = CreateGameWithTablePair();
-            GiveNormalCards(state, PlayerId.Player1, 2);
-            GiveNormalCards(state, PlayerId.Player2, 2);
+            GameState state = CreateGameWithTablePairs();
             EndAttack(state);
             DeucedPair existingPair = state.TableDeucedPairs[0];
             int pileBefore = state.DrawPileCount;
@@ -196,30 +194,29 @@ namespace TheDeucesDeck.Tests.EditMode
             ReplenishmentResult result = new ReplenishmentManager(state)
                 .ReplenishAfterAttack(PlayerId.Player1, PlayerId.Player2);
 
-            Assert.That(result.DeucedStatus, Is.EqualTo(DeucedMaintenanceStatus.ExistingPairPreserved));
-            Assert.That(result.CreatedPairId, Is.Null);
-            Assert.That(state.TableDeucedPairs.Count, Is.EqualTo(1));
+            Assert.That(result.DeucedStatus, Is.EqualTo(DeucedMaintenanceStatus.ExistingPairsPreserved));
+            Assert.That(result.CreatedPairCount, Is.Zero);
+            Assert.That(state.TableDeucedPairs.Count, Is.EqualTo(4));
             Assert.That(ReferenceEquals(state.TableDeucedPairs[0], existingPair), Is.True);
             Assert.That(result.RemainingDrawPileCount, Is.EqualTo(pileBefore - 6));
         }
 
         [Test]
-        public void MaintenanceDrawOrderIsPairThenAttackerThenDefenderAndPreservesAllCards()
+        public void MaintenanceDrawOrderIsPairsThenAttackerThenDefenderAndPreservesAllCards()
         {
             GameState state = CreateGame();
-            GiveNormalCards(state, PlayerId.Player1, 3);
-            GiveNormalCards(state, PlayerId.Player2, 3);
+            GiveNormalCards(state, PlayerId.Player1, 1);
+            GiveNormalCards(state, PlayerId.Player2, 1);
             EndAttack(state);
             Card[] originalDrawOrder = state.DrawPile.ToArray();
 
             ReplenishmentResult result = new ReplenishmentManager(state)
                 .ReplenishAfterAttack(PlayerId.Player1, PlayerId.Player2);
 
-            DeucedPair pair = state.TableDeucedPairs[0];
-            Assert.That(pair.FirstHalf, Is.EqualTo(originalDrawOrder[0]));
-            Assert.That(pair.SecondHalf, Is.EqualTo(originalDrawOrder[1]));
-            Assert.That(state.Player1.NormalCards.Skip(3).Take(2), Is.EqualTo(originalDrawOrder.Skip(2).Take(2)));
-            Assert.That(state.Player2.NormalCards.Skip(3).Take(2), Is.EqualTo(originalDrawOrder.Skip(4).Take(2)));
+            Assert.That(state.TableDeucedPairs.SelectMany(pair => new[] { pair.FirstHalf, pair.SecondHalf }),
+                Is.EqualTo(originalDrawOrder.Take(8)));
+            Assert.That(state.Player1.NormalCards.Skip(1), Is.EqualTo(originalDrawOrder.Skip(8).Take(2)));
+            Assert.That(state.Player2.NormalCards.Skip(1), Is.EqualTo(originalDrawOrder.Skip(10).Take(2)));
             Assert.That(result.AttackerNormalCardsDrawn, Is.EqualTo(2));
             Assert.That(result.DefenderNormalCardsDrawn, Is.EqualTo(2));
 
@@ -241,8 +238,8 @@ namespace TheDeucesDeck.Tests.EditMode
         [Test]
         public void UnresolvedAttackOutcomeDoesNotMutateGameState()
         {
-            GameState state = CreateGameWithTablePair();
-            GiveNormalCards(state, PlayerId.Player1, 3);
+            GameState state = CreateGameWithTablePairs();
+            GiveNormalCards(state, PlayerId.Player1, 1);
             state.BeginAttack(PlayerId.Player1, PlayerId.Player2);
             int pileBefore = state.DrawPileCount;
 
@@ -250,28 +247,46 @@ namespace TheDeucesDeck.Tests.EditMode
                 .ReplenishAfterAttack(PlayerId.Player1, PlayerId.Player2));
 
             Assert.That(state.DrawPileCount, Is.EqualTo(pileBefore));
-            Assert.That(state.Player1.NormalCardCount, Is.EqualTo(3));
+            Assert.That(state.Player1.NormalCardCount, Is.EqualTo(1));
         }
 
         [Test]
-        public void LinkedPairInHandPreventsCreatingAnother()
+        public void LinkedPairInHandCountsTowardFour()
         {
-            GameState state = CreateGameWithTablePair();
+            GameState state = CreateGameWithTablePairs();
             DeucedPair existingPair = state.TableDeucedPairs[0];
             state.ReturnDeucedPairToBothHands(existingPair.Id);
-            GiveNormalCards(state, PlayerId.Player1, 2);
-            GiveNormalCards(state, PlayerId.Player2, 2);
             EndAttack(state);
             int pileBefore = state.DrawPileCount;
 
             ReplenishmentResult result = new ReplenishmentManager(state)
                 .ReplenishAfterAttack(PlayerId.Player1, PlayerId.Player2);
 
-            Assert.That(result.DeucedStatus, Is.EqualTo(DeucedMaintenanceStatus.ExistingPairPreserved));
-            Assert.That(result.CreatedPairId, Is.Null);
-            Assert.That(state.TableDeucedPairs.Count, Is.EqualTo(0));
+            Assert.That(result.DeucedStatus, Is.EqualTo(DeucedMaintenanceStatus.ExistingPairsPreserved));
+            Assert.That(result.CreatedPairCount, Is.Zero);
+            Assert.That(state.TableDeucedPairs.Count, Is.EqualTo(3));
             Assert.That(state.Player1.DeucedCards.Single(), Is.SameAs(existingPair));
             Assert.That(result.RemainingDrawPileCount, Is.EqualTo(pileBefore - 6));
+        }
+
+        [TestCase(1, 20, 3)]
+        [TestCase(3, 20, 1)]
+        [TestCase(1, 5, 2)] // Two pairs, then one card for the attacker.
+        public void MissingPairsAreToppedUpWhileTheDeckLasts(int existing, int drawPile, int created)
+        {
+            GameState state = CreateGameWithTablePairs(existing);
+            DiscardUntilDrawPileCount(state, drawPile);
+            EndAttack(state);
+
+            ReplenishmentResult result = new ReplenishmentManager(state)
+                .ReplenishAfterAttack(PlayerId.Player1, PlayerId.Player2);
+
+            Assert.That(result.DeucedStatus, Is.EqualTo(DeucedMaintenanceStatus.Created));
+            Assert.That(result.CreatedPairCount, Is.EqualTo(created));
+            Assert.That(state.TableDeucedPairs.Select(pair => pair.Id),
+                Is.EqualTo(Enumerable.Range(1, existing + created)));
+            Assert.That(result.LimitedByDeckExhaustion, Is.EqualTo(drawPile == 5));
+            Assert.That(result.AttackerFinalCardCount, Is.EqualTo(drawPile == 5 ? 4 : 7));
         }
 
         private static GameState CreateGame()
@@ -281,19 +296,15 @@ namespace TheDeucesDeck.Tests.EditMode
             return state;
         }
 
-        private static GameState CreateGameWithTablePair()
+        private static GameState CreateGameWithTablePairs(int pairs = 4)
         {
             GameState state = CreateGame();
-            Card firstHalf = DrawOne(state);
-            Card secondHalf = DrawOne(state);
-            var pair = new DeucedPair(
-                1,
-                firstHalf,
-                PlayerId.Player1,
-                secondHalf,
-                PlayerId.Player2);
-            state.AddDeucedPairToBothHands(pair);
-            state.PlayDeucedPair(pair.Id);
+            for (int id = 1; id <= pairs; id++)
+            {
+                state.AddDeucedPairToBothHands(new DeucedPair(
+                    id, DrawOne(state), PlayerId.Player1, DrawOne(state), PlayerId.Player2));
+                state.PlayDeucedPair(id);
+            }
             return state;
         }
 

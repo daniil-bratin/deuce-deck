@@ -96,12 +96,12 @@ namespace TheDeucesDeck.Tests.EditMode
             location.Value.Zone is CardZone.TablePair or CardZone.HandPair;
 
         [Test]
-        public void InitialDraft_CreatesExactlyTwoPairs()
+        public void InitialDraft_CreatesExactlyFourPairs()
         {
             for (int seed = 0; seed < Games; seed++)
             {
                 GameSession session = GameSession.CreateNew(seed);
-                Assert.That(session.TablePairs.Count, Is.EqualTo(2));
+                Assert.That(session.TablePairs.Count, Is.EqualTo(4));
                 Assert.That(session.HandPairs.Count, Is.EqualTo(0));
             }
         }
@@ -145,26 +145,31 @@ namespace TheDeucesDeck.Tests.EditMode
         }
 
         [Test]
-        public void Replenishment_CreatesAtMostOnePairFromTheDeckAndOnlyWhenNoneIsLeft()
+        public void Replenishment_TopsUpToFourPairsFromTheDeckWhileItLasts()
         {
-            int created = 0;
+            int toppedUp = 0, limitedByDeck = 0;
             foreach (Step step in RandomSteps().Where(s => s.AttackEnded != null))
             {
                 List<GameEvent> linked = step.CardMoves(afterAttackEnded: true)
                     .Where(e => IsPair(e.To)).ToList();
                 if (linked.Any(e => e.From.Value.Zone != CardZone.DrawPile))
                     Assert.Fail($"{step.Name} linked cards that did not come from the deck.");
-                if (linked.Count != 2 * step.CreatedPairs.Count() || linked.Count > 2)
+                if (linked.Count != 2 * step.CreatedPairs.Count())
                     Assert.Fail($"{step.Name} created {step.CreatedPairs.Count()} pairs.");
-                if (linked.Count == 0)
-                    continue;
 
-                created++;
-                // Any other pair, on the table or in hand, was left over.
-                if (step.PairsAfter.Count != 1)
-                    Assert.Fail($"{step.Name} created a pair although one was left.");
+                // Pairs on the table or in hand that were left over count too.
+                int created = step.CreatedPairs.Count();
+                int missing = 4 - (step.PairsAfter.Count - created);
+                if (created != Math.Min(missing, step.DrawPileBefore / 2))
+                    Assert.Fail($"{step.Name} created {created} of {missing} missing pairs " +
+                        $"with {step.DrawPileBefore} cards in the deck.");
+                if (created > 0)
+                    toppedUp++;
+                if (created < missing)
+                    limitedByDeck++;
             }
-            Assert.That(created, Is.GreaterThan(0));
+            Assert.That(toppedUp, Is.GreaterThan(0));
+            Assert.That(limitedByDeck, Is.GreaterThan(0));
         }
 
         [Test]
@@ -216,8 +221,11 @@ namespace TheDeucesDeck.Tests.EditMode
         public void Messages_NameEveryNewPair()
         {
             foreach (Step step in RandomSteps())
-                if (step.CreatedPairs.Any() != (GameText.DescribeNewPair(step.Events) != null))
-                    Assert.Fail($"{step.Name}: '{GameText.DescribeNewPair(step.Events)}'.");
+            {
+                string message = GameText.DescribeNewPairs(step.Events);
+                if ((message?.Count(c => c == '/') ?? 0) != step.CreatedPairs.Count())
+                    Assert.Fail($"{step.Name}: '{message}'.");
+            }
         }
     }
 }

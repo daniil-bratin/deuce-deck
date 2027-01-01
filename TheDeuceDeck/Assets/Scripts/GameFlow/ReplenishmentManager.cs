@@ -7,14 +7,14 @@ namespace TheDeucesDeck.GameFlow
     public enum DeucedMaintenanceStatus
     {
         Created,
-        ExistingPairPreserved,
+        ExistingPairsPreserved,
         SkippedInsufficientCards
     }
 
     public sealed class ReplenishmentResult
     {
         public DeucedMaintenanceStatus DeucedStatus { get; }
-        public int? CreatedPairId { get; }
+        public int CreatedPairCount { get; }
         public int AttackerNormalCardsDrawn { get; }
         public int DefenderNormalCardsDrawn { get; }
         public int AttackerFinalCardCount { get; }
@@ -24,7 +24,7 @@ namespace TheDeucesDeck.GameFlow
 
         internal ReplenishmentResult(
             DeucedMaintenanceStatus deucedStatus,
-            int? createdPairId,
+            int createdPairCount,
             int attackerNormalCardsDrawn,
             int defenderNormalCardsDrawn,
             int attackerFinalCardCount,
@@ -33,7 +33,7 @@ namespace TheDeucesDeck.GameFlow
             bool limitedByDeckExhaustion)
         {
             DeucedStatus = deucedStatus;
-            CreatedPairId = createdPairId;
+            CreatedPairCount = createdPairCount;
             AttackerNormalCardsDrawn = attackerNormalCardsDrawn;
             DefenderNormalCardsDrawn = defenderNormalCardsDrawn;
             AttackerFinalCardCount = attackerFinalCardCount;
@@ -45,8 +45,6 @@ namespace TheDeucesDeck.GameFlow
 
     public sealed class ReplenishmentManager
     {
-        private const int TargetCardCount = 6;
-
         private readonly GameState _gameState;
 
         internal GameState GameState => _gameState;
@@ -82,57 +80,51 @@ namespace TheDeucesDeck.GameFlow
                     "The supplied outcome does not match the definitive attack outcome in GameState.");
 
             // Linked pairs in hand count too. Every pair is always in both hands.
-            bool createPair = _gameState.TableDeucedPairs.Count == 0 &&
-                _gameState.Player1.DeucedCards.Count == 0;
-            bool hasPairCards = createPair && _gameState.DrawPileCount >= 2;
+            int existingPairs = _gameState.TableDeucedPairs.Count +
+                _gameState.Player1.DeucedCards.Count;
+            int missingPairs = Math.Max(0, GameRules.DeucedPairs - existingPairs);
+            int newPairs = Math.Min(missingPairs, _gameState.DrawPileCount / 2);
             DeucedMaintenanceStatus deucedStatus =
-                !createPair
-                    ? DeucedMaintenanceStatus.ExistingPairPreserved
-                    : hasPairCards
+                missingPairs == 0
+                    ? DeucedMaintenanceStatus.ExistingPairsPreserved
+                    : newPairs > 0
                         ? DeucedMaintenanceStatus.Created
                         : DeucedMaintenanceStatus.SkippedInsufficientCards;
 
-            int cardsReservedForPair = hasPairCards ? 2 : 0;
-            int attackerCountBeforeDraws =
-                _gameState.GetPlayerCardCountIncludingTableDeucedParticipation(attacker) +
-                (hasPairCards ? 1 : 0);
-            int defenderCountBeforeDraws =
-                _gameState.GetPlayerCardCountIncludingTableDeucedParticipation(defender) +
-                (hasPairCards ? 1 : 0);
+            int attackerCountBeforeDraws = newPairs +
+                _gameState.GetPlayerCardCountIncludingTableDeucedParticipation(attacker);
+            int defenderCountBeforeDraws = newPairs +
+                _gameState.GetPlayerCardCountIncludingTableDeucedParticipation(defender);
 
-            int attackerNeeded = Math.Max(0, TargetCardCount - attackerCountBeforeDraws);
-            int defenderNeeded = Math.Max(0, TargetCardCount - defenderCountBeforeDraws);
-            int availableAfterPair = _gameState.DrawPileCount - cardsReservedForPair;
-            int attackerDrawCount = Math.Min(attackerNeeded, availableAfterPair);
+            int attackerNeeded = Math.Max(0, GameRules.HandSize - attackerCountBeforeDraws);
+            int defenderNeeded = Math.Max(0, GameRules.HandSize - defenderCountBeforeDraws);
+            int availableAfterPairs = _gameState.DrawPileCount - 2 * newPairs;
+            int attackerDrawCount = Math.Min(attackerNeeded, availableAfterPairs);
             int defenderDrawCount = Math.Min(
                 defenderNeeded,
-                availableAfterPair - attackerDrawCount);
+                availableAfterPairs - attackerDrawCount);
 
             int totalPlannedDraws =
-                cardsReservedForPair + attackerDrawCount + defenderDrawCount;
+                2 * newPairs + attackerDrawCount + defenderDrawCount;
             var plannedCards = new List<Card>(totalPlannedDraws);
             for (int i = 0; i < totalPlannedDraws; i++)
                 plannedCards.Add(_gameState.DrawPile[i]);
 
             ValidatePlannedCards(plannedCards);
 
-            int? createdPairId = null;
-            if (hasPairCards)
-            {
-                int pairId = _gameState.NextDeucedPairId;
-                ValidatePairIdAvailable(pairId);
-                createdPairId = pairId;
-            }
+            int firstPairId = _gameState.NextDeucedPairId;
+            for (int i = 0; i < newPairs; i++)
+                ValidatePairIdAvailable(firstPairId + i);
 
             // All operations below are now known to have enough source cards and
             // valid destinations, so a failed precondition cannot leave partial state.
             int cardIndex = 0;
-            if (hasPairCards)
+            for (int i = 0; i < newPairs; i++)
             {
                 Card attackerHalf = DrawExpected(plannedCards[cardIndex++]);
                 Card defenderHalf = DrawExpected(plannedCards[cardIndex++]);
                 var pair = new DeucedPair(
-                    createdPairId.Value,
+                    firstPairId + i,
                     attackerHalf,
                     attacker,
                     defenderHalf,
@@ -145,13 +137,13 @@ namespace TheDeucesDeck.GameFlow
             DrawNormalCards(defender, plannedCards, ref cardIndex, defenderDrawCount);
 
             bool limitedByDeckExhaustion =
-                (!hasPairCards && createPair) ||
+                newPairs < missingPairs ||
                 attackerDrawCount < attackerNeeded ||
                 defenderDrawCount < defenderNeeded;
 
             return new ReplenishmentResult(
                 deucedStatus,
-                createdPairId,
+                newPairs,
                 attackerDrawCount,
                 defenderDrawCount,
                 _gameState.GetPlayerCardCountIncludingTableDeucedParticipation(attacker),

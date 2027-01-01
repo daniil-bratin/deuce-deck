@@ -15,25 +15,24 @@ namespace TheDeucesDeck.Tests.EditMode
 
         private static Card C(CardRank rank, CardSuit suit = CardSuit.Hearts) => new(rank, suit);
 
-        // Unshuffled deck: Player1 holds 6-9 of hearts, Player2 10-K of hearts,
-        // pair 1 is A hearts / 7 diamonds, pair 2 is 6 / 8 of diamonds.
-        private static GameSession Unshuffled(params int[] rollsAfterSetup)
+        // See TestDecks.Stacked for the cards.
+        private static GameSession Stacked(params int[] rollsAfterSetup)
         {
             var rolls = new Queue<int>(new[] { 6, 1 }.Concat(rollsAfterSetup));
-            return new GameSession(new DeckManager(upperBound => upperBound - 1), rolls.Dequeue);
+            return new GameSession(TestDecks.Stacked(), rolls.Dequeue);
         }
 
         [Test]
         public void OpensWithItsLowestCard()
         {
-            Assert.That(ComputerPlayer.ChooseMove(Unshuffled()),
+            Assert.That(ComputerPlayer.ChooseMove(Stacked()),
                 Is.EqualTo(GameMove.AttackWithCard(P1, C(CardRank.Six))));
         }
 
         [Test]
         public void DefendsWithTheLowestCardThatBeatsTheAttack()
         {
-            GameSession session = Unshuffled();
+            GameSession session = Stacked();
             session.Play(GameMove.AttackWithCard(P1, C(CardRank.Nine)));
 
             Assert.That(ComputerPlayer.ChooseMove(session),
@@ -43,15 +42,16 @@ namespace TheDeucesDeck.Tests.EditMode
         [Test]
         public void UsesTheEasiestHexWhenNothingBeatsTheAttack()
         {
-            GameSession session = Unshuffled();
+            GameSession session = Stacked();
             session.Play(GameMove.AttackWithCard(P1, C(CardRank.Nine)));
             session.Play(GameMove.DefendWithPair(P2, 1));
             session.Play(GameMove.StopAttack(P1));
-            // Player1 holds 6-8 of hearts and 9-10 of diamonds.
+            // Player1 holds 6 and 7 of hearts and J of diamonds. The Jack needs 5
+            // even in another suit; the Seven needs 6.
             session.Play(GameMove.AttackWithCard(P2, C(CardRank.King)));
 
             Assert.That(ComputerPlayer.ChooseMove(session),
-                Is.EqualTo(GameMove.Hex(P1, C(CardRank.Eight))));
+                Is.EqualTo(GameMove.Hex(P1, C(CardRank.Jack, CardSuit.Diamonds))));
         }
 
         [Test]

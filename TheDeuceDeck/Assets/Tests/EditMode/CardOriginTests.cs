@@ -15,21 +15,21 @@ namespace TheDeucesDeck.Tests.EditMode
 
         private static Card C(CardRank rank, CardSuit suit = CardSuit.Hearts) => new(rank, suit);
 
-        // Unshuffled deck: Player1 holds 6-9 of hearts, Player2 10-K of hearts,
-        // pair 1 is A hearts / 7 diamonds, pair 2 is 6 / 8 of diamonds.
-        private static GameSession Unshuffled()
+        // See TestDecks.Stacked for the cards.
+        private static GameSession Stacked()
         {
             var rolls = new Queue<int>(new[] { 6, 1 });
-            return new GameSession(new DeckManager(upperBound => upperBound - 1), rolls.Dequeue);
+            return new GameSession(TestDecks.Stacked(), rolls.Dequeue);
         }
 
         [Test]
         public void NewGame_DealsEverythingFromTheDeck()
         {
-            TableSnapshot now = Unshuffled().CaptureTable();
+            TableSnapshot now = Stacked().CaptureTable();
 
             Assert.That(CardOrigin.OfTableCards(null, now), Is.EqualTo(new[]
             {
+                CardOrigin.Deck, CardOrigin.Deck, CardOrigin.Deck, CardOrigin.Deck,
                 CardOrigin.Deck, CardOrigin.Deck, CardOrigin.Deck, CardOrigin.Deck
             }));
             Assert.That(CardOrigin.OfHandCard(null, P1, C(CardRank.Six)), Is.EqualTo(CardOrigin.Deck));
@@ -40,13 +40,14 @@ namespace TheDeucesDeck.Tests.EditMode
         [Test]
         public void PlayedCard_ComesFromItsOwnersHandAndPairsStay()
         {
-            GameSession session = Unshuffled();
+            GameSession session = Stacked();
             TableSnapshot before = session.CaptureTable();
             session.Play(GameMove.AttackWithCard(P1, C(CardRank.Nine)));
 
             Assert.That(CardOrigin.OfTableCards(before, session.CaptureTable()), Is.EqualTo(new[]
             {
                 CardOrigin.Table(0), CardOrigin.Table(1), CardOrigin.Table(2), CardOrigin.Table(3),
+                CardOrigin.Table(4), CardOrigin.Table(5), CardOrigin.Table(6), CardOrigin.Table(7),
                 CardOrigin.Hand(P1)
             }));
         }
@@ -54,16 +55,17 @@ namespace TheDeucesDeck.Tests.EditMode
         [Test]
         public void DefendingPair_SplitsFromItsPlaceAndDiscardsLeaveTheTable()
         {
-            GameSession session = Unshuffled();
+            GameSession session = Stacked();
             session.Play(GameMove.AttackWithCard(P1, C(CardRank.Nine)));
             TableSnapshot before = session.CaptureTable();
             session.Play(GameMove.DefendWithPair(P2, 1));
             TableSnapshot now = session.CaptureTable();
 
-            // Now: pair 2, the attack, then the ace half of pair 1.
+            // Now: pairs 2 to 4, the attack, then the ace half of pair 1.
             Assert.That(CardOrigin.OfTableCards(before, now), Is.EqualTo(new[]
             {
-                CardOrigin.Table(2), CardOrigin.Table(3), CardOrigin.Table(4),
+                CardOrigin.Table(2), CardOrigin.Table(3), CardOrigin.Table(4), CardOrigin.Table(5),
+                CardOrigin.Table(6), CardOrigin.Table(7), CardOrigin.Table(8),
                 CardOrigin.Table(0)
             }));
             Assert.That(CardOrigin.OfHandCard(before, P2, C(CardRank.Seven, CardSuit.Diamonds)),
@@ -73,23 +75,23 @@ namespace TheDeucesDeck.Tests.EditMode
             session.Play(GameMove.StopAttack(P1));
             Assert.That(CardOrigin.OfDiscards(now, session.CaptureTable()), Is.EquivalentTo(new[]
             {
-                (C(CardRank.Nine), CardOrigin.Table(2)), (C(CardRank.Ace), CardOrigin.Table(3))
+                (C(CardRank.Nine), CardOrigin.Table(6)), (C(CardRank.Ace), CardOrigin.Table(7))
             }));
         }
 
         [Test]
         public void HiddenHand_ShowsNewCardsLastWhateverTheirRank()
         {
-            GameSession session = Unshuffled();
+            GameSession session = Stacked();
             session.Play(GameMove.AttackWithCard(P1, C(CardRank.Nine)));
             session.Play(GameMove.DefendWithCard(P2, C(CardRank.Ten)));
             TableSnapshot before = session.CaptureTable();
             session.Play(GameMove.StopAttack(P1));
 
-            // Player2 keeps J-K and draws one card of another suit.
+            // Player2 keeps J and K and draws one card of another suit.
             Assert.That(CardOrigin.OfHiddenHand(before, session.CaptureTable(), P2), Is.EqualTo(new[]
             {
-                CardOrigin.Hand(P2), CardOrigin.Hand(P2), CardOrigin.Hand(P2), CardOrigin.Deck
+                CardOrigin.Hand(P2), CardOrigin.Hand(P2), CardOrigin.Deck
             }));
         }
 

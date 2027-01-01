@@ -22,8 +22,7 @@ namespace TheDeucesDeck.Tests.EditMode
         private GameSession _session;
         private int _seed;
 
-        // Unshuffled deck: Player1 holds 6-9 of hearts, Player2 10-K of hearts,
-        // pair 1 is A hearts / 7 diamonds, pair 2 is 6 / 8 of diamonds.
+        // See TestDecks.Stacked for the cards.
         [SetUp]
         public void SetUp()
         {
@@ -32,7 +31,7 @@ namespace TheDeucesDeck.Tests.EditMode
             _view = new GameTableView(_root);
             var rolls = new Queue<int>(new[] { 2, 6 });
             _session = new GameSession(
-                new DeckManager(upperBound => upperBound - 1), rolls.Dequeue);
+                TestDecks.Stacked(), rolls.Dequeue);
         }
 
         private static Card C(CardRank rank, CardSuit suit = CardSuit.Hearts) => new(rank, suit);
@@ -66,15 +65,15 @@ namespace TheDeucesDeck.Tests.EditMode
 
             Assert.That(Cards("player-hand").Select(card => card.Card), Is.EqualTo(new Card?[]
             {
-                C(CardRank.Six), C(CardRank.Seven), C(CardRank.Eight), C(CardRank.Nine)
+                C(CardRank.Six), C(CardRank.Seven), C(CardRank.Nine)
             }));
-            Assert.That(Cards("opponent-hand"), Has.Count.EqualTo(4));
-            Assert.That(Pairs("player-hand"), Has.Count.EqualTo(2));
-            Assert.That(Text("player-name"), Does.EndWith("6 cards"));
+            Assert.That(Cards("opponent-hand"), Has.Count.EqualTo(3));
+            Assert.That(Pairs("player-hand"), Has.Count.EqualTo(4));
+            Assert.That(Text("player-name"), Does.EndWith("7 cards"));
             Assert.That(Cards("play-area"), Is.Empty);
             Assert.That(Cards("deck"), Has.Count.EqualTo(1));
             Assert.That(Cards("discard"), Is.Empty);
-            Assert.That(Text("deck-count"), Is.EqualTo("24"));
+            Assert.That(Text("deck-count"), Is.EqualTo("22"));
             Assert.That(Text("discard-count"), Is.EqualTo("0"));
             Assert.That(Text("status"), Is.EqualTo("Status"));
             VisualElement right = _root.Q("right");
@@ -131,7 +130,7 @@ namespace TheDeucesDeck.Tests.EditMode
 
             _view.Render(Display(P2, showBothHands: true));
             Assert.That(Cards("opponent-hand").All(card => card.Card != null), Is.True);
-            Assert.That(Cards("opponent-hand"), Has.Count.EqualTo(4));
+            Assert.That(Cards("opponent-hand"), Has.Count.EqualTo(3));
         }
 
         [Test]
@@ -149,8 +148,8 @@ namespace TheDeucesDeck.Tests.EditMode
                 C(CardRank.Nine), C(CardRank.Ace)
             }));
             Assert.That(Cards("play-area").Any(card => card.ClassListContains("card--half")), Is.False);
-            Assert.That(Pairs("player-hand"), Has.Count.EqualTo(1));
-            Assert.That(Pairs("opponent-hand"), Has.Count.EqualTo(1));
+            Assert.That(Pairs("player-hand"), Has.Count.EqualTo(3));
+            Assert.That(Pairs("opponent-hand"), Has.Count.EqualTo(3));
         }
 
         [Test]
@@ -213,9 +212,11 @@ namespace TheDeucesDeck.Tests.EditMode
                     .Select(half => half.Card), Is.EqualTo(new Card?[]
                 {
                     C(CardRank.Ace), C(CardRank.Seven, CardSuit.Diamonds),
-                    C(CardRank.Six, CardSuit.Diamonds), C(CardRank.Eight, CardSuit.Diamonds)
+                    C(CardRank.Six, CardSuit.Diamonds), C(CardRank.Eight, CardSuit.Diamonds),
+                    C(CardRank.Six, CardSuit.Clubs), C(CardRank.Seven, CardSuit.Clubs),
+                    C(CardRank.Six, CardSuit.Spades), C(CardRank.Seven, CardSuit.Spades)
                 }));
-            Assert.That(Text("opponent-name"), Does.EndWith("6 cards"));
+            Assert.That(Text("opponent-name"), Does.EndWith("7 cards"));
         }
 
         [Test]

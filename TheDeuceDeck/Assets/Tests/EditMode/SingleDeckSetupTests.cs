@@ -104,19 +104,19 @@ namespace TheDeucesDeck.Tests.EditMode
         }
 
         [Test]
-        public void CreateNewGame_DealsTwelveCardsAndPairsBySpecifiedDrawOrder()
+        public void CreateNewGame_DealsFourteenCardsAndPairsBySpecifiedDrawOrder()
         {
             var rolls = new Queue<int>(new[] { 6, 1 });
             var setup = CreateSetup(rolls.Dequeue);
 
             GameState state = setup.CreateNewGame().GameState;
 
-            Assert.That(state.Player1.NormalCardCount, Is.EqualTo(4));
-            Assert.That(state.Player2.NormalCardCount, Is.EqualTo(4));
-            Assert.That(state.TableDeucedPairs.Count, Is.EqualTo(2));
-            Assert.That(state.DrawPileCount, Is.EqualTo(24));
-            Assert.That(state.GetPlayerCardCountIncludingTableDeucedParticipation(PlayerId.Player1), Is.EqualTo(6));
-            Assert.That(state.GetPlayerCardCountIncludingTableDeucedParticipation(PlayerId.Player2), Is.EqualTo(6));
+            Assert.That(state.Player1.NormalCardCount, Is.EqualTo(3));
+            Assert.That(state.Player2.NormalCardCount, Is.EqualTo(3));
+            Assert.That(state.TableDeucedPairs.Count, Is.EqualTo(4));
+            Assert.That(state.DrawPileCount, Is.EqualTo(22));
+            Assert.That(state.GetPlayerCardCountIncludingTableDeucedParticipation(PlayerId.Player1), Is.EqualTo(7));
+            Assert.That(state.GetPlayerCardCountIncludingTableDeucedParticipation(PlayerId.Player2), Is.EqualTo(7));
 
             // The injected no-op shuffle leaves the standard suit/rank sequence intact.
             DeucedPair first = state.TableDeucedPairs[0];
@@ -128,24 +128,24 @@ namespace TheDeucesDeck.Tests.EditMode
             Assert.That(ReferenceEquals(state.TablePlayOrder[0].Pair, first), Is.True);
             Assert.That(ReferenceEquals(state.TablePlayOrder[1].Pair, second), Is.True);
             Assert.That(first.Id, Is.EqualTo(1));
-            Assert.That(first.FirstHalf, Is.EqualTo(new Card(CardRank.Ace, CardSuit.Hearts))); // P1-A
+            Assert.That(first.FirstHalf, Is.EqualTo(new Card(CardRank.Queen, CardSuit.Hearts))); // P1-A
             Assert.That(first.FirstOwner, Is.EqualTo(PlayerId.Player1));
             Assert.That(first.SecondHalf, Is.EqualTo(new Card(CardRank.Seven, CardSuit.Diamonds))); // P2-A
             Assert.That(first.SecondOwner, Is.EqualTo(PlayerId.Player2));
             Assert.That(second.Id, Is.EqualTo(2));
-            Assert.That(second.FirstHalf, Is.EqualTo(new Card(CardRank.Six, CardSuit.Diamonds))); // P1-B
+            Assert.That(second.FirstHalf, Is.EqualTo(new Card(CardRank.King, CardSuit.Hearts))); // P1-B
             Assert.That(second.FirstOwner, Is.EqualTo(PlayerId.Player1));
             Assert.That(second.SecondHalf, Is.EqualTo(new Card(CardRank.Eight, CardSuit.Diamonds))); // P2-B
             Assert.That(second.SecondOwner, Is.EqualTo(PlayerId.Player2));
             Assert.That(state.Player1.NormalCards, Is.EquivalentTo(new[]
             {
                 new Card(CardRank.Six, CardSuit.Hearts), new Card(CardRank.Seven, CardSuit.Hearts),
-                new Card(CardRank.Eight, CardSuit.Hearts), new Card(CardRank.Nine, CardSuit.Hearts)
+                new Card(CardRank.Eight, CardSuit.Hearts)
             }));
             Assert.That(state.Player2.NormalCards, Is.EquivalentTo(new[]
             {
-                new Card(CardRank.Ten, CardSuit.Hearts), new Card(CardRank.Jack, CardSuit.Hearts),
-                new Card(CardRank.Queen, CardSuit.Hearts), new Card(CardRank.King, CardSuit.Hearts)
+                new Card(CardRank.Nine, CardSuit.Hearts), new Card(CardRank.Ten, CardSuit.Hearts),
+                new Card(CardRank.Jack, CardSuit.Hearts)
             }));
         }
 

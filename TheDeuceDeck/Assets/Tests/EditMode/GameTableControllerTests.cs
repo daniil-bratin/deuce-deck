@@ -15,21 +15,20 @@ namespace TheDeucesDeck.Tests.EditMode
 
         private static Card C(CardRank rank, CardSuit suit = CardSuit.Hearts) => new(rank, suit);
 
-        // Unshuffled deck: Player1 holds 6-9 of hearts, Player2 10-K of hearts,
-        // pair 1 is A hearts / 7 diamonds, pair 2 is 6 / 8 of diamonds.
-        private static GameTableController Unshuffled(params int[] rollsAfterSetup)
+        // See TestDecks.Stacked for the cards.
+        private static GameTableController Stacked(params int[] rollsAfterSetup)
         {
-            GameTableController controller = UnshuffledHidden(rollsAfterSetup);
+            GameTableController controller = StackedHidden(rollsAfterSetup);
             controller.Press(TableAction.Ready);
             controller.ToggleHands();
             return controller;
         }
 
-        private static GameTableController UnshuffledHidden(params int[] rollsAfterSetup)
+        private static GameTableController StackedHidden(params int[] rollsAfterSetup)
         {
             var rolls = new Queue<int>(new[] { 6, 1 }.Concat(rollsAfterSetup));
             var controller = new GameTableController(() => new GameSession(
-                new DeckManager(upperBound => upperBound - 1), rolls.Dequeue));
+                TestDecks.Stacked(), rolls.Dequeue));
             controller.Press(TableAction.TwoPlayers);
             return controller;
         }
@@ -37,7 +36,7 @@ namespace TheDeucesDeck.Tests.EditMode
         [Test]
         public void ClickingCards_PlaysAttackAndDefence()
         {
-            GameTableController controller = Unshuffled();
+            GameTableController controller = Stacked();
             int changes = 0;
             controller.Changed += () => changes++;
             Assert.That(controller.Display.Status, Is.EqualTo("Player 1's turn: attack"));
@@ -59,7 +58,7 @@ namespace TheDeucesDeck.Tests.EditMode
         [Test]
         public void ClicksThatAreNotAllowed_AreIgnored()
         {
-            GameTableController controller = Unshuffled();
+            GameTableController controller = Stacked();
             TableDisplay before = controller.Display;
 
             controller.ClickCard(C(CardRank.King));
@@ -74,7 +73,7 @@ namespace TheDeucesDeck.Tests.EditMode
         [Test]
         public void Beaten_ClearsTheTableAndContinueStartsTheNextTurn()
         {
-            GameTableController controller = Unshuffled();
+            GameTableController controller = Stacked();
             controller.ClickCard(C(CardRank.Nine));
             controller.ClickCard(C(CardRank.Ten));
 
@@ -84,7 +83,7 @@ namespace TheDeucesDeck.Tests.EditMode
             Assert.That(finished.Status, Is.EqualTo("Attack beaten by Player 2"));
             Assert.That(finished.Actions, Is.EqualTo(new[] { TableAction.Continue }));
             Assert.That(finished.Table.Plays, Is.Empty);
-            Assert.That(finished.Table.GetHand(P1).Count, Is.EqualTo(3)); // Nobody has drawn yet.
+            Assert.That(finished.Table.GetHand(P1).Count, Is.EqualTo(2)); // Nobody has drawn yet.
             Assert.That(finished.Table.DiscardPile,
                 Is.EquivalentTo(new[] { C(CardRank.Nine), C(CardRank.Ten) }));
             Assert.That(finished.PlayableCards, Is.Empty);
@@ -95,7 +94,7 @@ namespace TheDeucesDeck.Tests.EditMode
 
             Assert.That(controller.Display.Status, Is.EqualTo("Player 2's turn: attack"));
             Assert.That(controller.Display.Table.Plays, Is.Empty);
-            Assert.That(controller.Display.Table.GetHand(P1).Count, Is.EqualTo(4));
+            Assert.That(controller.Display.Table.GetHand(P1).Count, Is.EqualTo(3));
             Assert.That(controller.Display.Table.DiscardPile.Count, Is.EqualTo(2));
             Assert.That(controller.Display.Log.Last(), Is.EqualTo("Round 2: Player 2 attacks"));
         }
@@ -103,7 +102,7 @@ namespace TheDeucesDeck.Tests.EditMode
         [Test]
         public void DiscardPile_StaysTheSameUntilBeaten()
         {
-            GameTableController controller = Unshuffled();
+            GameTableController controller = Stacked();
             controller.ClickCard(C(CardRank.Nine));
             controller.ClickPair(1); // The ace half stays on the table as a normal card.
             Assert.That(controller.Display.Table.DiscardPile, Is.Empty);
@@ -117,7 +116,7 @@ namespace TheDeucesDeck.Tests.EditMode
         [Test]
         public void TakingCards_PutsThemInTheHandBeforeContinue()
         {
-            GameTableController controller = Unshuffled();
+            GameTableController controller = Stacked();
             controller.ClickCard(C(CardRank.Nine));
             controller.ClickPair(1);
             controller.Press(TableAction.Beaten);
@@ -194,7 +193,7 @@ namespace TheDeucesDeck.Tests.EditMode
         [Test]
         public void Hex_ShowsNeededRollAndWaitsForConfirmation()
         {
-            GameTableController controller = Unshuffled(3);
+            GameTableController controller = Stacked(3);
             controller.ClickCard(C(CardRank.Nine));
             controller.ClickPair(1);
             controller.Press(TableAction.Beaten);
@@ -340,7 +339,7 @@ namespace TheDeucesDeck.Tests.EditMode
         [Test]
         public void HexResult_IsShownToWhoeverRolledBeforePassing()
         {
-            GameTableController controller = UnshuffledHidden(4);
+            GameTableController controller = StackedHidden(4);
             void ReadyThen(Action click)
             {
                 controller.Press(TableAction.Ready);
@@ -372,7 +371,7 @@ namespace TheDeucesDeck.Tests.EditMode
         [Test]
         public void PassingTheDevice_HidesHandsAndSwapsSides()
         {
-            GameTableController controller = UnshuffledHidden();
+            GameTableController controller = StackedHidden();
             AssertRolling(controller);
             controller.ClickCard(C(CardRank.Nine));
             AssertRolling(controller);
@@ -402,7 +401,7 @@ namespace TheDeucesDeck.Tests.EditMode
         [Test]
         public void EndOfAttack_IsShownToWhoeverEndedItBeforePassing()
         {
-            GameTableController controller = UnshuffledHidden();
+            GameTableController controller = StackedHidden();
             controller.Press(TableAction.Ready);
             controller.ClickCard(C(CardRank.Nine));
             controller.Press(TableAction.Continue);
@@ -426,7 +425,7 @@ namespace TheDeucesDeck.Tests.EditMode
         [Test]
         public void ShowBothHands_SkipsPassScreenAndStaysOnForTheNextGame()
         {
-            GameTableController controller = UnshuffledHidden();
+            GameTableController controller = StackedHidden();
             controller.ToggleHands();
             AssertRolling(controller); // The dice are shown with open hands too.
             controller.Press(TableAction.Ready);
@@ -461,7 +460,7 @@ namespace TheDeucesDeck.Tests.EditMode
         {
             var rolls = new Queue<int>(new[] { personRoll, computerRoll }.Concat(rollsAfterSetup));
             var controller = new GameTableController(() => new GameSession(
-                new DeckManager(upperBound => upperBound - 1), rolls.Dequeue));
+                TestDecks.Stacked(), rolls.Dequeue));
             controller.Press(TableAction.PlayComputer);
             return controller;
         }
@@ -601,7 +600,7 @@ namespace TheDeucesDeck.Tests.EditMode
         {
             var rolls = new Queue<int>(new[] { 1, 6 });
             var controller = new GameTableController(() => new GameSession(
-                new DeckManager(upperBound => upperBound - 1), rolls.Dequeue));
+                TestDecks.Stacked(), rolls.Dequeue));
             controller.Press(TableAction.TwoPlayers);
             Assert.That(controller.Display.StartRolls, Is.EqualTo(new[] { 1, 6 }));
             Assert.That(controller.Display.Status, Is.EqualTo("Player 2 wins 6 to 1"));

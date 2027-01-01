@@ -153,7 +153,7 @@ namespace TheDeucesDeck.Tests.EditMode
             Assert.That(_state.TableDeucedPairs, Is.EqualTo(new[] { idle }));
             Assert.That(_state.TablePlayOrder.Single().Pair, Is.SameAs(idle));
             Assert.That(result.Replenishment.DeucedStatus,
-                Is.EqualTo(DeucedMaintenanceStatus.ExistingPairPreserved));
+                Is.EqualTo(DeucedMaintenanceStatus.SkippedInsufficientCards));
         }
 
         [Test]
@@ -338,10 +338,10 @@ namespace TheDeucesDeck.Tests.EditMode
 
             AttackFinalizationResult first = _service.FinalizeAttack(_manager);
 
-            // One pair (2), then four for the attacker and two for the defender.
-            Assert.That(first.Replenishment.AttackerNormalCardsDrawn, Is.EqualTo(4));
-            Assert.That(first.Replenishment.DefenderNormalCardsDrawn, Is.EqualTo(2));
-            Assert.That(_state.DrawPileCount, Is.EqualTo(19));
+            // Four pairs (8), then two for the attacker. The defender already has seven.
+            Assert.That(first.Replenishment.AttackerNormalCardsDrawn, Is.EqualTo(2));
+            Assert.That(first.Replenishment.DefenderNormalCardsDrawn, Is.Zero);
+            Assert.That(_state.DrawPileCount, Is.EqualTo(17));
             Assert.That(_manager.AttackHistory, Is.Empty);
             AssertAllCardsAccountedFor();
             Card[] hand1 = _state.Player1.NormalCards.ToArray();
@@ -351,11 +351,11 @@ namespace TheDeucesDeck.Tests.EditMode
             AttackFinalizationResult second = _service.FinalizeAttack(_manager);
 
             Assert.That(second, Is.SameAs(first));
-            Assert.That(_state.DrawPileCount, Is.EqualTo(19));
+            Assert.That(_state.DrawPileCount, Is.EqualTo(17));
             Assert.That(_state.Player1.NormalCards, Is.EqualTo(hand1));
             Assert.That(_state.Player2.NormalCards, Is.EqualTo(hand2));
             Assert.That(_state.DiscardPile, Is.EqualTo(discard));
-            Assert.That(_state.TableDeucedPairs, Has.Count.EqualTo(1));
+            Assert.That(_state.TableDeucedPairs, Has.Count.EqualTo(4));
         }
 
         [Test]
@@ -368,14 +368,12 @@ namespace TheDeucesDeck.Tests.EditMode
 
             _service.FinalizeAttack(_manager);
 
-            // Diamonds are next: 6 and 7 form the pair, 8 to Jack go to Player1.
+            // Diamonds are next: 6 to King form the pairs, then Player1 draws two.
             Assert.That(_state.Player1.NormalCards, Is.EqualTo(new[]
             {
-                C(CardRank.Ace), C(CardRank.Eight, CardSuit.Diamonds),
-                C(CardRank.Nine, CardSuit.Diamonds), C(CardRank.Ten, CardSuit.Diamonds),
-                C(CardRank.Jack, CardSuit.Diamonds)
+                C(CardRank.Ace), C(CardRank.Ace, CardSuit.Diamonds), C(CardRank.Six, CardSuit.Clubs)
             }));
-            Assert.That(_state.DrawPileCount, Is.EqualTo(17));
+            Assert.That(_state.DrawPileCount, Is.EqualTo(15));
             AssertAllCardsAccountedFor();
         }
 

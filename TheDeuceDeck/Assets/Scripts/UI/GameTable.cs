@@ -42,6 +42,12 @@ namespace TheDeucesDeck.UI
             _view.ActionClicked += Controller.Press;
             _view.HandsSwitchClicked += Controller.ToggleHands;
             _view.NewGameRequested += Controller.RequestNewGame;
+            if (Application.isMobilePlatform)
+            {
+                Application.targetFrameRate = 60; // Phones default to 30.
+                _root.RegisterCallback<GeometryChangedEvent>(_ => FitPhone());
+                FitPhone();
+            }
             Controller.Changed += Render;
             Render();
         }
@@ -51,6 +57,9 @@ namespace TheDeucesDeck.UI
             Controller.Changed -= Render;
             _computerMove?.Pause();
         }
+
+        private void FitPhone() =>
+            PhoneLayout.Apply(_root, Screen.safeArea, new Vector2(Screen.width, Screen.height));
 
         private void Render()
         {

@@ -41,7 +41,7 @@ namespace TheDeucesDeck.Tests.EditMode
         }
 
         [Test]
-        public void InitialSetup_AttackerCanOpenWithEitherTablePair([Values(0, 1)] int pairIndex)
+        public void InitialSetup_AttackerCanOpenWithAnyTablePair([Values(0, 1)] int pairIndex)
         {
             int roll = 7;
             UseState(new GameSetupManager(new DeckManager(1), () => --roll)
@@ -53,7 +53,7 @@ namespace TheDeucesDeck.Tests.EditMode
 
             Assert.That(result.Succeeded, Is.True, result.Reason);
             Assert.That(_manager.LatestAttackingPair, Is.SameAs(pair));
-            Assert.That(_state.TableDeucedPairs, Has.Count.EqualTo(2));
+            Assert.That(_state.TableDeucedPairs, Has.Count.EqualTo(4));
             Assert.That(_state.TablePlayOrder.Last().Pair, Is.SameAs(pair));
             Assert.That(_manager.AttackHistory.Select(entry => entry.Card),
                 Is.EqualTo(new[] { pair.FirstHalf, pair.SecondHalf }));

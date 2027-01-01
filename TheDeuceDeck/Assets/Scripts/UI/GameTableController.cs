@@ -325,7 +325,7 @@ namespace TheDeucesDeck.UI
             foreach (GameEvent e in events)
             {
                 if (e.Type == GameEventType.RoundStarted &&
-                    GameText.DescribeNewPair(events) is string created)
+                    GameText.DescribeNewPairs(events) is string created)
                     _linesAfterContinue.Add(created);
 
                 string returned = _finishedAttack == null

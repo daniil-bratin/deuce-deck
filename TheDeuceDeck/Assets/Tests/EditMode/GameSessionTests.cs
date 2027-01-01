@@ -14,13 +14,11 @@ namespace TheDeucesDeck.Tests.EditMode
 
         private static Card C(CardRank rank, CardSuit suit = CardSuit.Hearts) => new(rank, suit);
 
-        // Unshuffled deck. Player1: 6-9 of hearts. Player2: 10-K of hearts.
-        // Pair 1: A hearts / 7 diamonds. Pair 2: 6 diamonds / 8 diamonds.
-        // The draw pile continues with 9 of diamonds.
-        private static GameSession UnshuffledSession(params int[] rollsAfterSetup)
+        // See TestDecks.Stacked for the cards.
+        private static GameSession StackedSession(params int[] rollsAfterSetup)
         {
             var rolls = new Queue<int>(new[] { 6, 1 }.Concat(rollsAfterSetup));
-            return new GameSession(new DeckManager(upperBound => upperBound - 1), rolls.Dequeue);
+            return new GameSession(TestDecks.Stacked(), rolls.Dequeue);
         }
 
         private static IEnumerable<GameEventType> TypesWithoutCardMoves(IEnumerable<GameEvent> events) =>
@@ -29,26 +27,27 @@ namespace TheDeucesDeck.Tests.EditMode
         [Test]
         public void NewSession_StartsRoundOneWithPlayerOneAttacking()
         {
-            GameSession session = UnshuffledSession();
+            GameSession session = StackedSession();
 
             Assert.That(session.RoundNumber, Is.EqualTo(1));
             Assert.That(session.ActivePlayer, Is.EqualTo(P1));
             Assert.That(session.Defender, Is.EqualTo(P2));
-            Assert.That(session.DrawPileCount, Is.EqualTo(24));
-            Assert.That(session.GetCardCount(P1), Is.EqualTo(6));
+            Assert.That(session.DrawPileCount, Is.EqualTo(22));
+            Assert.That(session.GetCardCount(P1), Is.EqualTo(7));
             Assert.That(session.IsGameOver, Is.False);
             Assert.That(session.LegalMoves, Is.EquivalentTo(
                 session.GetHand(P1).Select(card => GameMove.AttackWithCard(P1, card))
                     .Concat(new[]
                     {
-                        GameMove.AttackWithPair(P1, 1), GameMove.AttackWithPair(P1, 2)
+                        GameMove.AttackWithPair(P1, 1), GameMove.AttackWithPair(P1, 2),
+                        GameMove.AttackWithPair(P1, 3), GameMove.AttackWithPair(P1, 4)
                     })));
         }
 
         [Test]
         public void DefenderMoves_OfferOnlyWinningCardsAndPairs()
         {
-            GameSession session = UnshuffledSession();
+            GameSession session = StackedSession();
             session.Play(GameMove.AttackWithCard(P1, C(CardRank.Nine)));
 
             Assert.That(session.ActivePlayer, Is.EqualTo(P2));
@@ -60,7 +59,7 @@ namespace TheDeucesDeck.Tests.EditMode
         [Test]
         public void IllegalMove_ThrowsAndChangesNothing()
         {
-            GameSession session = UnshuffledSession();
+            GameSession session = StackedSession();
             IReadOnlyList<GameMove> moves = session.LegalMoves;
             int notifications = 0;
             session.MoveCompleted += _ => notifications++;
@@ -73,15 +72,15 @@ namespace TheDeucesDeck.Tests.EditMode
             Assert.Throws<ArgumentNullException>(() => session.Play(null));
 
             Assert.That(session.LegalMoves, Is.SameAs(moves));
-            Assert.That(session.GetHand(P1), Has.Count.EqualTo(4));
-            Assert.That(session.Table, Has.Count.EqualTo(2));
+            Assert.That(session.GetHand(P1), Has.Count.EqualTo(3));
+            Assert.That(session.Table, Has.Count.EqualTo(4));
             Assert.That(notifications, Is.Zero);
         }
 
         [Test]
         public void FailedAttack_ReportsCleanupDrawsAndNextRound()
         {
-            GameSession session = UnshuffledSession();
+            GameSession session = StackedSession();
             session.Play(GameMove.AttackWithCard(P1, C(CardRank.Nine)));
             session.Play(GameMove.DefendWithCard(P2, C(CardRank.Ten)));
             IReadOnlyList<GameEvent> notified = null;
@@ -107,9 +106,9 @@ namespace TheDeucesDeck.Tests.EditMode
                     "Nine of Diamonds: DrawPile -> Player1 Hand",
                     "Ten of Diamonds: DrawPile -> Player2 Hand"
                 }));
-            Assert.That(result[1].Table.DrawPileCount, Is.EqualTo(24));
-            Assert.That(result[1].Table.GetHand(P1).Count, Is.EqualTo(3));
-            Assert.That(session.GetHand(P1), Has.Count.EqualTo(4));
+            Assert.That(result[1].Table.DrawPileCount, Is.EqualTo(22));
+            Assert.That(result[1].Table.GetHand(P1).Count, Is.EqualTo(2));
+            Assert.That(session.GetHand(P1), Has.Count.EqualTo(3));
             Assert.That(session.RoundNumber, Is.EqualTo(2));
             Assert.That(session.ActivePlayer, Is.EqualTo(P2));
         }
@@ -120,7 +119,7 @@ namespace TheDeucesDeck.Tests.EditMode
         {
             // Player2 wins round 1 and attacks with a Jack that Player1 cannot
             // beat. Seven against Jack of the same suit has difficulty 4.
-            GameSession session = UnshuffledSession(roll);
+            GameSession session = StackedSession(roll);
             session.Play(GameMove.AttackWithCard(P1, C(CardRank.Nine)));
             session.Play(GameMove.DefendWithPair(P2, 1));
             session.Play(GameMove.StopAttack(P1));
@@ -144,7 +143,7 @@ namespace TheDeucesDeck.Tests.EditMode
         {
             // Pair 2 (6/8) attacks, pair 1 (A/7) defends. The defender's Seven
             // wins the duel after a tie and beats the Six.
-            GameSession session = UnshuffledSession(3, 3, 5, 2);
+            GameSession session = StackedSession(3, 3, 5, 2);
             session.Play(GameMove.AttackWithPair(P1, 2));
             session.Play(GameMove.DefendWithPair(P2, 1));
             Assert.That(session.FuzzyPairs, Has.Count.EqualTo(2));
@@ -168,9 +167,9 @@ namespace TheDeucesDeck.Tests.EditMode
         [Test]
         public void Plays_ShowAttacksDefencesAndWhatIsStillOnTheTable()
         {
-            GameSession session = UnshuffledSession();
+            GameSession session = StackedSession();
             Assert.That(session.Plays, Is.Empty);
-            Assert.That(session.UnplayedTablePairs.Select(pair => pair.Id), Is.EqualTo(new[] { 1, 2 }));
+            Assert.That(session.UnplayedTablePairs.Select(pair => pair.Id), Is.EqualTo(new[] { 1, 2, 3, 4 }));
 
             // The Ace half beats the Nine and stays as a normal card; the
             // Seven half returns to Player2.
@@ -186,7 +185,7 @@ namespace TheDeucesDeck.Tests.EditMode
             Assert.That(session.Plays[1].Cards.Single().Card, Is.EqualTo(C(CardRank.Ace)));
             Assert.That(session.GetHand(P2), Does.Contain(C(CardRank.Seven, CardSuit.Diamonds)));
             Assert.That(session.DiscardPile, Is.Empty);
-            Assert.That(session.UnplayedTablePairs.Single().Id, Is.EqualTo(2));
+            Assert.That(session.UnplayedTablePairs.Select(pair => pair.Id), Is.EqualTo(new[] { 2, 3, 4 }));
 
             // Pair 2 (6/8) stays linked while it is the attack to beat.
             session.Play(GameMove.StopAttack(P1));
@@ -194,7 +193,8 @@ namespace TheDeucesDeck.Tests.EditMode
             session.Play(GameMove.AttackWithPair(P2, 2));
             Assert.That(session.Plays.Single().IsLinkedPair, Is.True);
             Assert.That(session.Plays.Single().Cards.Count, Is.EqualTo(2));
-            Assert.That(session.UnplayedTablePairs, Is.Empty);
+            // Pair 5 replaced pair 1 when the attack ended.
+            Assert.That(session.UnplayedTablePairs.Select(pair => pair.Id), Is.EqualTo(new[] { 3, 4, 5 }));
         }
 
         [Test]

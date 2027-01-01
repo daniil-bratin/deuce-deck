@@ -259,3 +259,19 @@
 }
 .card__owner--p1 { background-color: rgb(36, 92, 176); }
 .card__owner--p2 { background-color: rgb(176, 96, 16); }
+
+/* Phones: text that can be read and buttons that can be tapped */
+
+.table--phone .side--left { width: 220px; padding: 16px 12px; }
+.table--phone .side--right { width: 420px; padding: 16px 12px; }
+.table--phone .centre { padding: 0 20px; }
+.table--phone .heading { font-size: 28px; }
+.table--phone .status { font-size: 32px; }
+.table--phone .log__line { font-size: 28px; }
+.table--phone .actions { height: 88px; margin: 4px 0 28px 0; }
+.table--phone .action { font-size: 34px; padding: 0 44px; }
+.table--phone .quiet-button { font-size: 28px; padding: 18px 28px; }
+.table--phone .card__owner { font-size: 20px; }
+.table--phone .screen__message { font-size: 34px; }
+.table--phone .screen__actions { height: 110px; margin: 36px 0 20px 0; }
+.table--phone .screen__actions .action { font-size: 40px; padding: 0 64px; }
