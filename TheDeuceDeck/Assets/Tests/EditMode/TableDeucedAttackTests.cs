@@ -112,12 +112,12 @@ namespace TheDeucesDeck.Tests.EditMode
 
             Assert.That(_state.TablePlayOrder, Is.EqualTo(order));
             Assert.That(_state.IsFuzzyState, Is.False);
-            Assert.DoesNotThrow(() => _manager.DefenderCannotBeat(P2));
+            Assert.DoesNotThrow(() => _manager.TakeCards(P2));
             Assert.That(_state.CurrentAttackOutcome, Is.EqualTo(AttackOutcome.Successful));
         }
 
         [Test]
-        public void DefenderCannotBeat_IsRejectedWhenTablePairCanDefend()
+        public void TakeCards_IsAllowedWhenTablePairCanDefend()
         {
             AddTablePair(1, CardRank.King, CardRank.Ace);
             _state.Player1.AddCard(C(CardRank.Ten, CardSuit.Clubs));
@@ -125,10 +125,10 @@ namespace TheDeucesDeck.Tests.EditMode
             _manager.BeginAttack(P1, P2);
             _manager.PlayAttackingCard(P1, C(CardRank.Ten, CardSuit.Clubs));
 
-            Assert.Throws<InvalidOperationException>(() => _manager.DefenderCannotBeat(P2));
+            _manager.TakeCards(P2);
 
-            Assert.That(_manager.Phase, Is.EqualTo(AttackPhase.AwaitingDefenderPlay));
-            Assert.That(_state.CurrentAttackOutcome, Is.Null);
+            Assert.That(_manager.Phase, Is.EqualTo(AttackPhase.Ended));
+            Assert.That(_state.CurrentAttackOutcome, Is.EqualTo(AttackOutcome.Successful));
         }
 
         [Test]
@@ -138,7 +138,7 @@ namespace TheDeucesDeck.Tests.EditMode
             _state.Player2.AddCard(C(CardRank.Six));
             _manager.BeginAttack(P1, P2);
             _manager.PlayAttackingDeucedPair(P1, attacking.Id);
-            _manager.DefenderCannotBeat(P2);
+            _manager.TakeCards(P2);
 
             new AttackFinalizationService(new ReplenishmentManager(_state)).FinalizeAttack(_manager);
 

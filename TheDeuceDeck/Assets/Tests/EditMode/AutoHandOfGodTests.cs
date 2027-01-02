@@ -252,7 +252,7 @@ namespace TheDeucesDeck.Tests.EditMode
             Assert.That(_state.CurrentAttackOutcome, Is.EqualTo(AttackOutcome.Failed));
             Assert.That(_manager.Phase, Is.EqualTo(AttackPhase.Ended));
             Assert.That(_state.IsFuzzyState, Is.False);
-            Assert.Throws<InvalidOperationException>(_manager.ExecuteAutoHandOfGod);
+            Assert.Throws<InvalidOperationException>(() => _manager.ExecuteAutoHandOfGod());
         }
 
         [Test]
@@ -297,14 +297,14 @@ namespace TheDeucesDeck.Tests.EditMode
             PlayFuzzyComparison(attacking, defending);
             _manager.PlayAttackingCard(PlayerId.Player1, latestAttack);
 
-            _manager.DefenderCannotBeat(PlayerId.Player2);
+            _manager.TakeCards(PlayerId.Player2);
 
             Assert.That(_manager.Phase, Is.EqualTo(AttackPhase.Ended));
             Assert.That(_state.CurrentAttackOutcome, Is.EqualTo(AttackOutcome.Successful));
             Assert.That(_state.FuzzyPairs, Is.Empty);
             Assert.That(_rolls, Is.Empty);
             Assert.That(_state.TableDeucedPairs, Is.EquivalentTo(new[] { attacking, defending }));
-            Assert.Throws<InvalidOperationException>(_manager.ExecuteAutoHandOfGod);
+            Assert.Throws<InvalidOperationException>(() => _manager.ExecuteAutoHandOfGod());
         }
 
         [Test]
@@ -324,7 +324,7 @@ namespace TheDeucesDeck.Tests.EditMode
             int p2Count = _state.Player2.CardCount;
             AttackOutcome? outcome = _state.CurrentAttackOutcome;
 
-            Assert.Throws<InvalidOperationException>(_manager.ExecuteAutoHandOfGod);
+            Assert.Throws<InvalidOperationException>(() => _manager.ExecuteAutoHandOfGod());
 
             Assert.That(_state.TablePlayOrder, Has.Count.EqualTo(tableCount));
             Assert.That(_state.Player1.CardCount, Is.EqualTo(p1Count));
@@ -345,7 +345,7 @@ namespace TheDeucesDeck.Tests.EditMode
             int p1Count = _state.Player1.CardCount;
             int p2Count = _state.Player2.CardCount;
 
-            Assert.Throws<InvalidOperationException>(_manager.ExecuteAutoHandOfGod);
+            Assert.Throws<InvalidOperationException>(() => _manager.ExecuteAutoHandOfGod());
 
             Assert.That(_manager.Phase, Is.EqualTo(AttackPhase.PendingAutoHandOfGod));
             Assert.That(_state.CurrentAttackOutcome, Is.Null);
@@ -365,7 +365,7 @@ namespace TheDeucesDeck.Tests.EditMode
             int tableCount = _state.TablePlayOrder.Count;
             int fuzzyCount = _state.FuzzyPairs.Count;
 
-            Assert.Throws<InvalidOperationException>(_manager.ExecuteAutoHandOfGod);
+            Assert.Throws<InvalidOperationException>(() => _manager.ExecuteAutoHandOfGod());
 
             Assert.That(_manager.Phase, Is.EqualTo(AttackPhase.PendingAutoHandOfGod));
             Assert.That(_state.CurrentAttackOutcome, Is.Null);

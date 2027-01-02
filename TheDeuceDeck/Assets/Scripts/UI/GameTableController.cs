@@ -17,7 +17,7 @@ namespace TheDeucesDeck.UI
         private const int MaximumLogLines = 12;
         private const int MaximumPassMessages = 6;
 
-        private readonly Func<GameSession> _createSession;
+        private readonly Func<GameRules, GameSession> _createSession;
         private readonly Func<GameSession, GameMove> _chooseComputerMove;
         private readonly List<string> _log = new();
         private readonly List<string> _sinceHandover = new();
@@ -26,6 +26,8 @@ namespace TheDeucesDeck.UI
         private int _gameNumber;
         private bool _showBothHands;
         private bool _hasStarted;
+        private bool _isInSettings;
+        private GameRules _rules;
         private bool _isConfirmingNewGame;
 
         // Set while two people are looking at the rolls that decide who starts.
@@ -41,33 +43,55 @@ namespace TheDeucesDeck.UI
 
         // At most one of these is set: cards picked for an attack, defences that
         // differ only in the card they beat, a HEX waiting for confirmation, a
-        // rolled HEX waiting for Continue, or a finished attack waiting for it.
+        // rolled HEX or HAND OF GOD waiting for Continue, or a finished attack
+        // waiting for it. HAND OF GOD can also wait behind a HEX.
         private readonly List<Card> _selectedCards = new();
         private IReadOnlyList<GameMove> _targetChoices;
         private GameMove _pendingHex;
         private HexRoll _hexRoll;
+        private readonly Queue<HandOfGodThrow> _handOfGod = new();
         private GameEvent _finishedAttack;
+
+        // The tables still to be shown for the HAND OF GOD throw that has just been
+        // seen, one settled DEUCED at a time. The move is announced after them.
+        private readonly Queue<TableSnapshot> _settledSteps = new();
+        private HandOfGodThrow _settledThrow;
 
         // True once the finished attack's cards have been discarded or taken.
         private bool _isAttackCleared;
+
+        // True while the cards of an attack that HAND OF GOD ended stay on the
+        // table until Continue, before they are discarded or taken.
+        private bool _isShowingSettledCards;
 
         // True while a player looks at the card they played, before passing the device.
         private bool _isReviewingMove;
         private List<string> _linesAfterContinue = new();
 
-        // The rolled HEX's table and events, to be shown after its Continue.
-        private TableSnapshot _tableBeforeHex;
-        private IReadOnlyList<GameEvent> _hexEvents;
+        // The table and events of a move with rolls, to be announced after them.
+        private TableSnapshot _tableBeforeMove;
+        private TableSnapshot _tableBeforeHandOfGod;
+        private IReadOnlyList<GameEvent> _moveEvents;
+
+        // True until every roll of the last move and what it settled has been shown.
+        private bool IsShowingRoll =>
+            _hexRoll != null || _handOfGod.Count > 0 || _settledSteps.Count > 0;
 
         public TableDisplay Display { get; private set; }
 
         public event Action Changed;
 
+        /// <summary>Raised when the players choose other rules, so that they can be saved.</summary>
+        public event Action<GameRules> RulesChanged;
+
         /// <param name="chooseComputerMove">Replaces the standard computer player.</param>
+        /// <param name="rules">The rules chosen earlier, or null for the standard ones.</param>
         public GameTableController(
-            Func<GameSession> createSession,
-            Func<GameSession, GameMove> chooseComputerMove = null)
+            Func<GameRules, GameSession> createSession,
+            Func<GameSession, GameMove> chooseComputerMove = null,
+            GameRules rules = null)
         {
+            _rules = rules ?? GameRules.Default;
             _chooseComputerMove = chooseComputerMove ?? ComputerPlayer.ChooseMove;
             _createSession = createSession ?? throw new ArgumentNullException(nameof(createSession));
             DealNewGame(); // Waits behind the start screen.
@@ -143,6 +167,66 @@ namespace TheDeucesDeck.UI
                 Play(_chooseComputerMove(_session));
         }
 
+        // After HAND OF GOD, settles the attacking DEUCED, and then discards or
+        // hands over the cards.
+        private void ShowNextSettledStep()
+        {
+            if (_settledSteps.Count > 0)
+            {
+                _tableBeforeHandOfGod = _settledSteps.Dequeue();
+                if (!IsShowingRoll)
+                    ReportHandOfGod();
+            }
+            else
+            {
+                _isShowingSettledCards = false;
+                _isAttackCleared = true;
+            }
+        }
+
+        private void QueueSettledSteps(HandOfGodThrow roll)
+        {
+            if (roll.IsTie)
+                return;
+
+            // The very last step is also the table of the finished attack, which
+            // is shown once the move has been announced.
+            _settledThrow = roll;
+            IReadOnlyList<TableSnapshot> tables = roll.Duel.Tables;
+            int count = _handOfGod.Count > 0 ? tables.Count : tables.Count - 1;
+            foreach (TableSnapshot table in tables.Take(count))
+                _settledSteps.Enqueue(table);
+            if (!IsShowingRoll)
+                ReportHandOfGod();
+        }
+
+        private void ReportHandOfGod()
+        {
+            Report(_moveEvents, _tableBeforeMove);
+            _isShowingSettledCards = _isAttackCleared;
+            _isAttackCleared = false;
+        }
+
+        /// <summary>Makes hands larger or smaller. Ignored outside the Settings screen.</summary>
+        public void ChangeHandSize(int difference) =>
+            ChangeRules(GameRules.Nearest(_rules.HandSize + difference, _rules.DeucedPairs));
+
+        /// <summary>Changes the number of DEUCED cards. Ignored outside the Settings screen.</summary>
+        public void ChangeDeucedPairs(int difference) =>
+            ChangeRules(GameRules.Nearest(_rules.HandSize, _rules.DeucedPairs + difference));
+
+        private void ChangeRules(GameRules rules)
+        {
+            if (Display.Screen != TableScreen.Settings ||
+                (rules.HandSize == _rules.HandSize && rules.DeucedPairs == _rules.DeucedPairs))
+                return;
+
+            _rules = rules;
+            DealNewGame(); // The game waiting behind the start screen has the old rules.
+            RulesChanged?.Invoke(rules);
+            Refresh();
+        }
+
         /// <summary>Asks whether to abandon the game being played.</summary>
         public void RequestNewGame()
         {
@@ -185,10 +269,22 @@ namespace TheDeucesDeck.UI
                     Refresh();
                     break;
                 case TableAction.Continue:
-                    if (_hexRoll != null)
+                    if (_settledSteps.Count > 0 || _isShowingSettledCards)
                     {
-                        _hexRoll = null;
-                        Report(_hexEvents, _tableBeforeHex);
+                        ShowNextSettledStep();
+                    }
+                    else if (IsShowingRoll)
+                    {
+                        if (_hexRoll == null)
+                        {
+                            QueueSettledSteps(_handOfGod.Dequeue());
+                        }
+                        else
+                        {
+                            _hexRoll = null;
+                            if (!IsShowingRoll)
+                                Report(_moveEvents, _tableBeforeMove);
+                        }
                     }
                     else if (_isReviewingMove)
                     {
@@ -222,6 +318,17 @@ namespace TheDeucesDeck.UI
                     _hasStarted = false;
                     Refresh();
                     break;
+                case TableAction.Settings:
+                    _isInSettings = true;
+                    Refresh();
+                    break;
+                case TableAction.DefaultSettings:
+                    ChangeRules(GameRules.Default);
+                    break;
+                case TableAction.Done:
+                    _isInSettings = false;
+                    Refresh();
+                    break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(action));
             }
@@ -229,7 +336,7 @@ namespace TheDeucesDeck.UI
 
         private void DealNewGame()
         {
-            _session = _createSession();
+            _session = _createSession(_rules);
             _gameNumber++;
             _log.Clear();
             _sinceHandover.Clear();
@@ -237,6 +344,9 @@ namespace TheDeucesDeck.UI
             ClearChoices();
             _startRolls = null;
             _hexRoll = null;
+            _handOfGod.Clear();
+            _settledSteps.Clear();
+            _isShowingSettledCards = false;
             _isReviewingMove = false;
             _isConfirmingNewGame = false;
             _finishedAttack = null;
@@ -290,6 +400,9 @@ namespace TheDeucesDeck.UI
             Card? attackingCard = _session.AttackToBeat(move);
             IReadOnlyList<GameEvent> events = _session.Play(move);
             ClearChoices();
+            _tableBeforeMove = before;
+            _moveEvents = events;
+            QueueHandOfGod(events);
 
             if (move.Type == GameMoveType.Hex)
             {
@@ -304,15 +417,36 @@ namespace TheDeucesDeck.UI
                     Rolled = events.First(e => e.Type == GameEventType.DiceRolled).Value.Value,
                     Succeeded = result.Succeeded.Value
                 };
-                _tableBeforeHex = before;
-                _hexEvents = events;
             }
-            else
+            else if (!IsShowingRoll)
             {
                 Report(events, before);
                 _isReviewingMove = _finishedAttack == null;
             }
             Refresh();
+        }
+
+        private void QueueHandOfGod(IReadOnlyList<GameEvent> events)
+        {
+            GameEvent started = events.FirstOrDefault(e => e.Type == GameEventType.AutoHandOfGodStarted);
+            if (started == null)
+                return;
+
+            _tableBeforeHandOfGod = started.Table;
+            foreach (HandOfGodDuel duel in started.Duels)
+            {
+                foreach ((int defender, int attacker) in duel.Throws)
+                {
+                    _handOfGod.Enqueue(new HandOfGodThrow
+                    {
+                        Duel = duel,
+                        Defender = started.Table.Defender,
+                        Attacker = started.Table.Attacker,
+                        DefenderRoll = defender,
+                        AttackerRoll = attacker
+                    });
+                }
+            }
         }
 
         // Announces what a move did. The caller refreshes the display.
@@ -355,7 +489,7 @@ namespace TheDeucesDeck.UI
             // The device changes hands only when the other player has to move,
             // so whoever rolled for HEX or ended an attack also sees the result.
             PlayerId? next = _hasStarted && _startRolls == null &&
-                _hexRoll == null && _finishedAttack == null
+                !IsShowingRoll && _finishedAttack == null
                 ? _session.ActivePlayer
                 : null;
             bool isComputerNext = next.HasValue && next == _computer;
@@ -370,7 +504,7 @@ namespace TheDeucesDeck.UI
                 next = null;
 
             TableScreen screen = CurrentScreen(next);
-            bool isInPlay = screen == TableScreen.None &&
+            bool isInPlay = screen == TableScreen.None && !IsShowingRoll &&
                 _finishedAttack == null && !_isReviewingMove;
             bool isWaiting = !isInPlay || isComputerNext;
             IReadOnlyList<GameMove> moves = isWaiting ? Array.Empty<GameMove>() : _session.LegalMoves;
@@ -385,7 +519,12 @@ namespace TheDeucesDeck.UI
                 Screen = screen,
                 ScreenMessages = ScreenMessages(screen),
                 HexRoll = _hexRoll,
+                HandOfGod = screen == TableScreen.HandOfGod ? _handOfGod.Peek() : null,
+                RollOutcome = screen == TableScreen.HandOfGod
+                    ? GameText.HandOfGodOutcome(_handOfGod.Peek())
+                    : null,
                 StartRolls = _startRolls,
+                Rules = _rules,
                 ActivePlayer = isInPlay ? _session.ActivePlayer : null,
                 Names = _names,
                 IsComputerTurn = isInPlay && isComputerNext,
@@ -428,7 +567,11 @@ namespace TheDeucesDeck.UI
         private TableSnapshot CurrentTable()
         {
             if (_hexRoll != null)
-                return _tableBeforeHex;
+                return _tableBeforeMove;
+            if (_settledSteps.Count > 0)
+                return _settledSteps.Peek();
+            if (_handOfGod.Count > 0)
+                return _tableBeforeHandOfGod;
             if (_finishedAttack == null)
                 return _session.CaptureTable();
             return _isAttackCleared
@@ -440,13 +583,17 @@ namespace TheDeucesDeck.UI
         private TableScreen CurrentScreen(PlayerId? next)
         {
             if (!_hasStarted)
-                return TableScreen.Start;
+                return _isInSettings ? TableScreen.Settings : TableScreen.Start;
             if (_startRolls != null)
                 return TableScreen.Roll;
             if (_hexRoll != null)
                 return TableScreen.Hex;
             if (_isConfirmingNewGame)
                 return TableScreen.ConfirmNewGame;
+            if (_settledSteps.Count > 0)
+                return TableScreen.None;
+            if (_handOfGod.Count > 0)
+                return TableScreen.HandOfGod;
             if (next.HasValue && _viewer != next)
                 return TableScreen.Pass;
             return _session.IsGameOver && _finishedAttack == null
@@ -459,7 +606,9 @@ namespace TheDeucesDeck.UI
             switch (screen)
             {
                 case TableScreen.Start:
-                    return new[] { GameText.Introduction };
+                    return new[] { GameText.Introduction, GameText.RulesSummary(_rules) };
+                case TableScreen.Settings:
+                    return new[] { GameText.SettingsNote };
                 case TableScreen.Roll:
                     return new[] { GameText.StartRollRule };
                 case TableScreen.Pass:
@@ -469,6 +618,8 @@ namespace TheDeucesDeck.UI
                     return new[] { GameText.ConfirmNewGameWarning };
                 case TableScreen.Hex:
                     return GameText.HexDetails(_hexRoll);
+                case TableScreen.HandOfGod:
+                    return GameText.HandOfGodDetails(_handOfGod.Peek());
                 case TableScreen.Won:
                     PlayerId loser = _session.Winner == PlayerId.Player1
                         ? PlayerId.Player2
@@ -482,7 +633,7 @@ namespace TheDeucesDeck.UI
 
         private IReadOnlyCollection<PlayerId> VisibleHands(TableScreen screen)
         {
-            if (screen is TableScreen.Start or TableScreen.Roll or TableScreen.Pass)
+            if (screen is TableScreen.Start or TableScreen.Settings or TableScreen.Roll or TableScreen.Pass)
                 return Array.Empty<PlayerId>();
             return _showBothHands || screen == TableScreen.Won
                 ? new[] { PlayerId.Player1, PlayerId.Player2 }
@@ -495,6 +646,8 @@ namespace TheDeucesDeck.UI
             {
                 case TableScreen.Start:
                     return GameText.Title;
+                case TableScreen.Settings:
+                    return GameText.Settings;
                 case TableScreen.Roll:
                     return GameText.StartRollResult(_startRolls);
                 case TableScreen.Pass:
@@ -503,10 +656,14 @@ namespace TheDeucesDeck.UI
                     return GameText.ConfirmNewGame;
                 case TableScreen.Hex:
                     return GameText.HexResult(_hexRoll);
+                case TableScreen.HandOfGod:
+                    return GameText.HandOfGodResult(_handOfGod.Peek(), _names);
                 case TableScreen.Won:
                     return $"{_names[_session.Winner.Value]} wins!";
             }
 
+            if (_settledSteps.Count > 0)
+                return GameText.HandOfGodOutcome(_settledThrow);
             if (_finishedAttack != null)
                 return GameText.AttackResult(_finishedAttack, _names);
             if (_pendingHex != null)
@@ -530,18 +687,23 @@ namespace TheDeucesDeck.UI
             switch (screen)
             {
                 case TableScreen.Start:
-                    return new[] { TableAction.PlayComputer, TableAction.TwoPlayers };
+                    return new[] { TableAction.PlayComputer, TableAction.TwoPlayers, TableAction.Settings };
+                case TableScreen.Settings:
+                    return new[] { TableAction.DefaultSettings, TableAction.Done };
                 case TableScreen.Won:
                     return new[] { TableAction.NewGame, TableAction.Menu };
                 case TableScreen.Roll:
                 case TableScreen.Pass:
                     return new[] { TableAction.Ready };
                 case TableScreen.Hex:
+                case TableScreen.HandOfGod:
                     return new[] { TableAction.Continue };
                 case TableScreen.ConfirmNewGame:
                     return new[] { TableAction.NewGame, TableAction.Menu, TableAction.Cancel };
             }
 
+            if (_isShowingSettledCards || _settledSteps.Count > 0)
+                return new[] { TableAction.Continue };
             if (_finishedAttack != null && !_isAttackCleared)
                 return new[] { TableAction.Beaten };
             if (_finishedAttack != null || _isReviewingMove)

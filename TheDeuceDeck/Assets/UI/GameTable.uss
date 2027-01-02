@@ -142,10 +142,13 @@
 .screen__die--second, .screen__die-owner { display: none; }
 .screen--two-dice .screen__die--second, .screen--two-dice .screen__die-owner { display: flex; }
 .screen__die-owner {
-    margin: -8px 0 32px 0;
+    margin: -8px 28px 32px 28px;
     font-size: 34px;
     -unity-font-style: bold;
 }
+/* The DEUCED card that HAND OF GOD settles, drawn larger than in a hand. */
+.screen__card { align-self: center; margin: 0 40px; scale: 1.35; }
+.screen__card .card--lost { opacity: 0.3; }
 .rolling-die {
     width: 170px;
     height: 170px;
@@ -155,8 +158,34 @@
     color: rgb(30, 30, 30);
 }
 .screen__message { font-size: 28px; margin: 4px 0; -unity-text-align: middle-center; }
+.screen__outcome { -unity-font-style: bold; margin-top: 16px; }
 .screen__actions { height: 84px; margin: 44px 0 20px 0; }
 .screen__actions .action { font-size: 36px; padding: 0 64px; }
+
+/* Settings */
+
+.setting { flex-direction: row; align-items: center; margin-bottom: 24px; }
+.setting__name { width: 340px; font-size: 36px; }
+.setting__value {
+    width: 110px;
+    font-size: 48px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+}
+.setting__button {
+    width: 88px;
+    height: 88px;
+    margin: 0;
+    padding: 0;
+    border-width: 0;
+    border-radius: 14px;
+    font-size: 52px;
+    -unity-font-style: bold;
+    color: rgb(40, 32, 8);
+    background-color: rgb(255, 214, 92);
+}
+.setting__button:hover { background-color: rgb(255, 230, 150); }
+.setting__button:active { background-color: rgb(226, 180, 64); }
 
 /* Hands */
 
@@ -272,6 +301,8 @@
 .table--phone .action { font-size: 34px; padding: 0 44px; }
 .table--phone .quiet-button { font-size: 28px; padding: 18px 28px; }
 .table--phone .card__owner { font-size: 20px; }
+.table--phone .setting__name { font-size: 40px; width: 380px; }
+.table--phone .setting__button { width: 110px; height: 100px; }
 .table--phone .screen__message { font-size: 34px; }
 .table--phone .screen__actions { height: 110px; margin: 36px 0 20px 0; }
 .table--phone .screen__actions .action { font-size: 40px; padding: 0 64px; }

@@ -100,7 +100,7 @@ namespace TheDeucesDeck.Tests.EditMode
             _manager.PlayAttackingCard(P1, C(CardRank.Ten));
             _manager.PlayDefendingCard(P2, C(CardRank.Jack));
             _manager.PlayAttackingCard(P1, C(CardRank.Jack, CardSuit.Spades));
-            _manager.DefenderCannotBeat(P2);
+            _manager.TakeCards(P2);
 
             AttackFinalizationResult result = _service.FinalizeAttack(_manager);
 
@@ -124,7 +124,7 @@ namespace TheDeucesDeck.Tests.EditMode
             Give(P2, C(CardRank.Six));
             _manager.BeginAttack(P1, P2);
             _manager.PlayAttackingDeucedPair(P1, pair.Id);
-            _manager.DefenderCannotBeat(P2);
+            _manager.TakeCards(P2);
 
             _service.FinalizeAttack(_manager);
 
@@ -146,7 +146,7 @@ namespace TheDeucesDeck.Tests.EditMode
             Give(P2, C(CardRank.Six));
             _manager.BeginAttack(P1, P2);
             _manager.PlayAttackingCard(P1, C(CardRank.Ace));
-            _manager.DefenderCannotBeat(P2);
+            _manager.TakeCards(P2);
 
             AttackFinalizationResult result = _service.FinalizeAttack(_manager);
 
@@ -223,7 +223,7 @@ namespace TheDeucesDeck.Tests.EditMode
                 _manager.PlayDefendingDeucedPair(P2, pair.Id);
             }
             _manager.PlayAttackingCard(P1, last);
-            _manager.DefenderCannotBeat(P2);
+            _manager.TakeCards(P2);
 
             _service.FinalizeAttack(_manager);
 
@@ -243,7 +243,7 @@ namespace TheDeucesDeck.Tests.EditMode
             _manager.BeginAttack(P1, P2);
             PlayFuzzy(attacking, defending);
             _manager.PlayAttackingCard(P1, C(CardRank.Ten, CardSuit.Spades));
-            _manager.DefenderCannotBeat(P2);
+            _manager.TakeCards(P2);
 
             _service.FinalizeAttack(_manager);
 
@@ -334,7 +334,7 @@ namespace TheDeucesDeck.Tests.EditMode
         {
             UseFullDeck();
             _manager.PlayAttackingCard(P1, C(CardRank.Ace));
-            _manager.DefenderCannotBeat(P2);
+            _manager.TakeCards(P2);
 
             AttackFinalizationResult first = _service.FinalizeAttack(_manager);
 
@@ -486,7 +486,7 @@ namespace TheDeucesDeck.Tests.EditMode
 
             if (player.NormalCardCount == 0 ||
                 !_manager.AttemptHex(defender, player.NormalCards[0]).Attempted)
-                _manager.DefenderCannotBeat(defender);
+                _manager.TakeCards(defender);
             return false;
         }
     }

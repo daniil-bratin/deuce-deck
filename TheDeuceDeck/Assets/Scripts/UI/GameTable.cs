@@ -17,7 +17,7 @@ namespace TheDeucesDeck.UI
         private float _cardMoveSeconds = 0.35f;
 
         [SerializeField, Min(0)]
-        [Tooltip("Seconds the dice roll for HEX and at the start of a game. Zero shows the result at once.")]
+        [Tooltip("Seconds the dice roll for HEX, HAND OF GOD and at the start of a game. Zero shows the result at once.")]
         private float _dieRollSeconds = 1.5f;
 
         private GameTableView _view;
@@ -28,7 +28,8 @@ namespace TheDeucesDeck.UI
 
         private void OnEnable()
         {
-            Controller ??= new GameTableController(() => GameSession.CreateNew());
+            Controller ??= new GameTableController(
+                rules => GameSession.CreateNew(rules: rules), rules: SavedRules.Load());
 
             // UIDocument rebuilds its elements whenever it is enabled.
             _root = GetComponent<UIDocument>().rootVisualElement;
@@ -42,6 +43,8 @@ namespace TheDeucesDeck.UI
             _view.ActionClicked += Controller.Press;
             _view.HandsSwitchClicked += Controller.ToggleHands;
             _view.NewGameRequested += Controller.RequestNewGame;
+            _view.HandSizeClicked += Controller.ChangeHandSize;
+            _view.DeucedPairsClicked += Controller.ChangeDeucedPairs;
             if (Application.isMobilePlatform)
             {
                 Application.targetFrameRate = 60; // Phones default to 30.
@@ -49,14 +52,18 @@ namespace TheDeucesDeck.UI
                 FitPhone();
             }
             Controller.Changed += Render;
+            Controller.RulesChanged += Save;
             Render();
         }
 
         private void OnDisable()
         {
             Controller.Changed -= Render;
+            Controller.RulesChanged -= Save;
             _computerMove?.Pause();
         }
+
+        private static void Save(GameRules rules) => SavedRules.Save(rules);
 
         private void FitPhone() =>
             PhoneLayout.Apply(_root, Screen.safeArea, new Vector2(Screen.width, Screen.height));
@@ -67,10 +74,12 @@ namespace TheDeucesDeck.UI
 
             // Any change restarts the wait, so at most one move is ever pending.
             _computerMove?.Pause();
-            _computerMove = Controller.Display.IsComputerTurn
-                ? _root.schedule.Execute(Controller.PlayComputerMove)
-                    .StartingIn((long)((_computerMoveDelay + _view.MovementSeconds) * 1000))
-                : null;
+            _computerMove = null;
+            if (Controller.Display.IsComputerTurn)
+            {
+                _computerMove = _root.schedule.Execute(Controller.PlayComputerMove)
+                    .StartingIn((long)((_computerMoveDelay + _view.MovementSeconds) * 1000));
+            }
         }
     }
 }

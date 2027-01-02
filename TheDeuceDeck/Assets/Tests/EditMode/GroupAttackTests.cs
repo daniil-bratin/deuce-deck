@@ -126,12 +126,19 @@ namespace TheDeucesDeck.Tests.EditMode
         }
 
         [Test]
-        public void CardsCannotBeTakenWhileEveryAttackCanBeBeaten()
+        public void CardsCanBeTakenWhileEveryAttackCanBeBeaten()
         {
             AttackWithNines(JackOfHearts, QueenOfSpades);
+            Assert.That(_manager.GetLegalMoves(), Does.Contain(GameMove.TakeCards(P2)));
 
-            Assert.That(_manager.GetLegalMoves().Any(m => m.Type == GameMoveType.TakeCards), Is.False);
-            Assert.Throws<InvalidOperationException>(() => _manager.DefenderCannotBeat(P2));
+            // Also after beating only one of them.
+            _manager.PlayDefendingCard(P2, JackOfHearts);
+            Assert.That(_manager.GetLegalMoves(), Does.Contain(GameMove.TakeCards(P2)));
+            _manager.TakeCards(P2);
+
+            new AttackFinalizationService(new ReplenishmentManager(_state)).FinalizeAttack(_manager);
+            Assert.That(_state.Player2.NormalCards, Is.EquivalentTo(
+                new[] { QueenOfSpades, JackOfHearts, NineOfHearts, NineOfSpades }));
         }
 
         [Test]
@@ -139,7 +146,7 @@ namespace TheDeucesDeck.Tests.EditMode
         {
             AttackWithNines(JackOfHearts, SixOfClubs);
             _manager.PlayDefendingCard(P2, JackOfHearts);
-            _manager.DefenderCannotBeat(P2);
+            _manager.TakeCards(P2);
 
             new AttackFinalizationService(new ReplenishmentManager(_state)).FinalizeAttack(_manager);
 

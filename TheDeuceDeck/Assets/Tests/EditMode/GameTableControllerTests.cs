@@ -27,7 +27,7 @@ namespace TheDeucesDeck.Tests.EditMode
         private static GameTableController StackedHidden(params int[] rollsAfterSetup)
         {
             var rolls = new Queue<int>(new[] { 6, 1 }.Concat(rollsAfterSetup));
-            var controller = new GameTableController(() => new GameSession(
+            var controller = new GameTableController(_ => new GameSession(
                 TestDecks.Stacked(), rolls.Dequeue));
             controller.Press(TableAction.TwoPlayers);
             return controller;
@@ -138,6 +138,24 @@ namespace TheDeucesDeck.Tests.EditMode
             Assert.That(controller.Display.Status, Is.EqualTo("Player 2's turn: attack"));
         }
 
+        [Test]
+        public void TakeCards_IsOfferedOnEveryDefenceEvenWhenTheAttackCanBeBeaten()
+        {
+            GameTableController controller = Stacked();
+            Assert.That(controller.Display.Actions, Has.No.Member(TableAction.TakeCards));
+            controller.ClickCard(C(CardRank.Nine));
+            Assert.That(controller.Display.PlayableCards, Does.Contain(C(CardRank.Ten)));
+            Assert.That(controller.Display.Actions, Is.EqualTo(new[] { TableAction.TakeCards }));
+
+            controller.Press(TableAction.TakeCards);
+
+            Assert.That(controller.Display.Status, Is.EqualTo("Attack succeeded: Player 2 takes the cards"));
+            Assert.That(controller.Display.Log, Does.Contain("Player 2 stops defending"));
+            Assert.That(controller.Display.Table.GetHand(P2), Does.Contain(C(CardRank.Nine)));
+            controller.Press(TableAction.Continue);
+            Assert.That(controller.Display.Status, Is.EqualTo("Player 1's turn: attack"));
+        }
+
         // Follows the discard pile through whole games with every way to end an attack.
         [Test]
         public void DiscardPile_NeverChangesDuringAnAttack()
@@ -146,7 +164,7 @@ namespace TheDeucesDeck.Tests.EditMode
             for (int seed = 0; seed < 100; seed++)
             {
                 var random = new Random(seed);
-                var controller = new GameTableController(() => GameSession.CreateNew(seed));
+                var controller = new GameTableController(_ => GameSession.CreateNew(seed));
                 controller.Press(TableAction.TwoPlayers);
                 controller.ToggleHands();
                 while (controller.Display.Screen != TableScreen.Won)
@@ -247,7 +265,7 @@ namespace TheDeucesDeck.Tests.EditMode
                     .Where(group => group.Count() == 2).SelectMany(group => group).ToArray();
                 if (twins.Length != 2)
                     continue;
-                var controller = new GameTableController(() => session);
+                var controller = new GameTableController(_ => session);
                 controller.Press(TableAction.TwoPlayers);
                 controller.Press(TableAction.Ready);
                 controller.ToggleHands();
@@ -303,7 +321,7 @@ namespace TheDeucesDeck.Tests.EditMode
             {
                 var random = new Random(seed);
                 GameSession session = GameSession.CreateNew(seed);
-                var controller = new GameTableController(() => session);
+                var controller = new GameTableController(_ => session);
                 controller.Press(TableAction.TwoPlayers);
                 controller.ToggleHands();
                 while (controller.Display.Screen != TableScreen.Won)
@@ -366,6 +384,107 @@ namespace TheDeucesDeck.Tests.EditMode
             controller.Press(TableAction.Continue);
             AssertPassing(controller, P2);
             Assert.That(controller.Display.ScreenMessages, Does.Contain("HEX needed 4: attack beaten"));
+        }
+
+        [Test]
+        public void HandOfGod_ShowsEveryThrowBeforeTheResult()
+        {
+            // A tie, then Player 2's Seven wins and beats the Six.
+            GameTableController controller = Stacked(3, 3, 5, 2);
+            controller.ClickPair(2);
+            controller.ClickPair(1);
+            int logLines = controller.Display.Log.Count;
+
+            controller.Press(TableAction.Beaten);
+
+            TableDisplay tie = controller.Display;
+            Assert.That(tie.Screen, Is.EqualTo(TableScreen.HandOfGod));
+            Assert.That(tie.HandOfGod.IsTie, Is.True);
+            Assert.That(tie.Status, Is.EqualTo("3 to 3: a tie"));
+            Assert.That(tie.RollOutcome, Is.EqualTo("Both roll again"));
+            Assert.That(tie.ScreenMessages[0], Is.EqualTo("DEUCED A/7 defends against DEUCED 6/8"));
+            Assert.That(tie.Actions, Is.EqualTo(new[] { TableAction.Continue }));
+
+            controller.Press(TableAction.Continue);
+
+            TableDisplay won = controller.Display;
+            Assert.That(won.HandOfGod, Is.Not.SameAs(tie.HandOfGod));
+            Assert.That(won.Status, Is.EqualTo("Player 2 won 5 to 2"));
+            Assert.That(won.RollOutcome, Is.EqualTo("7 of diamonds beats the DEUCED 6/8"));
+            Assert.That(GameText.HandOfGodDie(won.HandOfGod, P1, won.Names),
+                Is.EqualTo("Player 1: A of hearts"));
+            Assert.That(GameText.HandOfGodDie(won.HandOfGod, P2, won.Names),
+                Is.EqualTo("Player 2: 7 of diamonds"));
+            // Neither the table nor the log gives the result away.
+            Assert.That(won.Table.Plays.All(play => play.IsLinkedPair), Is.True);
+            Assert.That(won.Log.Count, Is.EqualTo(logLines));
+
+            controller.Press(TableAction.Continue);
+
+            Assert.That(controller.Display.Screen, Is.EqualTo(TableScreen.None));
+            Assert.That(controller.Display.HandOfGod, Is.Null);
+            Assert.That(controller.Display.RollOutcome, Is.Null);
+
+            // First only the DEUCED that was rolled for is a normal card.
+            TableDisplay defended = controller.Display;
+            Assert.That(defended.Actions, Is.EqualTo(new[] { TableAction.Continue }));
+            Assert.That(defended.PlayableCards, Is.Empty);
+            Assert.That(defended.ActivePlayer, Is.Null);
+            Assert.That(defended.Status, Is.EqualTo("7 of diamonds beats the DEUCED 6/8"));
+            Assert.That(defended.Log.Count, Is.EqualTo(logLines));
+            Assert.That(defended.Table.Plays.Select(play => play.IsLinkedPair),
+                Is.EqualTo(new[] { true, false }));
+            Assert.That(defended.Table.GetHand(P1), Does.Contain(C(CardRank.Ace)));
+
+            controller.Press(TableAction.Continue);
+            Assert.That(controller.Display.Status, Is.EqualTo("Attack beaten by Player 2"));
+            Assert.That(controller.Display.Log, Does.Contain("Player 2 rolled 5"));
+
+            // Then the attacking DEUCED is settled too, and stays until Continue.
+            TableDisplay settled = controller.Display;
+            Assert.That(settled.Actions, Is.EqualTo(new[] { TableAction.Continue }));
+            Assert.That(settled.Table.Plays.Any(play => play.IsLinkedPair), Is.False);
+            Assert.That(settled.Table.Plays[1].Cards.Single().Card,
+                Is.EqualTo(C(CardRank.Seven, CardSuit.Diamonds)));
+            Assert.That(settled.Table.GetHand(P1), Does.Contain(C(CardRank.Ace)));
+            Assert.That(settled.Table.DiscardPile, Is.Empty);
+
+            // Declining a new game comes back to the same step.
+            controller.RequestNewGame();
+            Assert.That(controller.Display.Screen, Is.EqualTo(TableScreen.ConfirmNewGame));
+            controller.Press(TableAction.Cancel);
+            Assert.That(controller.Display.Table.Plays, Has.Count.EqualTo(2));
+            Assert.That(controller.Display.Actions, Is.EqualTo(new[] { TableAction.Continue }));
+
+            controller.Press(TableAction.Continue);
+            Assert.That(controller.Display.Table.Plays, Is.Empty);
+            Assert.That(controller.Display.Table.DiscardPile.Count, Is.EqualTo(2));
+            Assert.That(controller.Display.Actions, Is.EqualTo(new[] { TableAction.Continue }));
+            controller.Press(TableAction.Continue);
+            Assert.That(controller.Display.Status, Is.EqualTo("Player 2's turn: attack"));
+        }
+
+        [Test]
+        public void HandOfGod_SaysWhenTheWinningHalfCannotDefend()
+        {
+            // Player 1 wins with the Ace of hearts, which beats no diamond.
+            GameTableController controller = Stacked(1, 6);
+            controller.ClickPair(2);
+            controller.ClickPair(1);
+            controller.Press(TableAction.Beaten);
+
+            Assert.That(controller.Display.Status, Is.EqualTo("Player 1 won 6 to 1"));
+            Assert.That(controller.Display.RollOutcome,
+                Is.EqualTo("A of hearts cannot beat the DEUCED 6/8"));
+            controller.Press(TableAction.Continue);
+            Assert.That(controller.Display.Status, Does.StartWith("Attack succeeded"));
+            // The attacking DEUCED is not beaten, so it stays whole and is taken.
+            Assert.That(controller.Display.Table.Plays.Select(play => play.IsLinkedPair),
+                Is.EqualTo(new[] { true, false }));
+            controller.Press(TableAction.Continue);
+            Assert.That(controller.Display.Table.Plays, Is.Empty);
+            Assert.That(controller.Display.Table.DiscardPile, Is.Empty);
+            Assert.That(controller.Display.Actions, Is.EqualTo(new[] { TableAction.Continue }));
         }
 
         [Test]
@@ -459,7 +578,7 @@ namespace TheDeucesDeck.Tests.EditMode
             int personRoll, int computerRoll, params int[] rollsAfterSetup)
         {
             var rolls = new Queue<int>(new[] { personRoll, computerRoll }.Concat(rollsAfterSetup));
-            var controller = new GameTableController(() => new GameSession(
+            var controller = new GameTableController(_ => new GameSession(
                 TestDecks.Stacked(), rolls.Dequeue));
             controller.Press(TableAction.PlayComputer);
             return controller;
@@ -520,7 +639,7 @@ namespace TheDeucesDeck.Tests.EditMode
         public void Menu_LetsTheOpponentBeChangedAndNewGameKeepsIt()
         {
             int seed = 0;
-            var controller = new GameTableController(() => GameSession.CreateNew(seed++));
+            var controller = new GameTableController(_ => GameSession.CreateNew(seed++));
             controller.Press(TableAction.PlayComputer);
             controller.RequestNewGame();
             controller.Press(TableAction.NewGame);
@@ -542,7 +661,7 @@ namespace TheDeucesDeck.Tests.EditMode
             for (int seed = 0; seed < 100; seed++)
             {
                 var random = new Random(seed);
-                var controller = new GameTableController(() => GameSession.CreateNew(seed));
+                var controller = new GameTableController(_ => GameSession.CreateNew(seed));
                 controller.Press(TableAction.PlayComputer);
                 PlayerId person = controller.Display.Viewer;
                 int steps = 0;
@@ -550,7 +669,7 @@ namespace TheDeucesDeck.Tests.EditMode
                 {
                     Assert.That(++steps, Is.LessThan(20000), $"Seed {seed} did not finish.");
                     TableDisplay display = controller.Display;
-                    if (display.Screen is not (TableScreen.None or TableScreen.Hex) || display.Viewer != person ||
+                    if (display.Screen is not (TableScreen.None or TableScreen.Hex or TableScreen.HandOfGod) || display.Viewer != person ||
                         display.VisibleHands.Count != 1 || display.VisibleHands.First() != person)
                         Assert.Fail($"Seed {seed} did not keep the person's view.");
                     if (display.IsComputerTurn)
@@ -599,7 +718,7 @@ namespace TheDeucesDeck.Tests.EditMode
         public void TwoPlayers_KeepTheNamesTheyRolledUnder()
         {
             var rolls = new Queue<int>(new[] { 1, 6 });
-            var controller = new GameTableController(() => new GameSession(
+            var controller = new GameTableController(_ => new GameSession(
                 TestDecks.Stacked(), rolls.Dequeue));
             controller.Press(TableAction.TwoPlayers);
             Assert.That(controller.Display.StartRolls, Is.EqualTo(new[] { 1, 6 }));
@@ -634,7 +753,7 @@ namespace TheDeucesDeck.Tests.EditMode
         public void StartScreen_WaitsForNewGameAndDealsOnce()
         {
             int deals = 0;
-            var controller = new GameTableController(() =>
+            var controller = new GameTableController(_ =>
             {
                 deals++;
                 return GameSession.CreateNew(1);
@@ -659,7 +778,7 @@ namespace TheDeucesDeck.Tests.EditMode
         public void Restart_AsksFirstAndCancelKeepsTheGame()
         {
             int deals = 0;
-            var controller = new GameTableController(() =>
+            var controller = new GameTableController(_ =>
             {
                 deals++;
                 return GameSession.CreateNew(1);
@@ -703,22 +822,52 @@ namespace TheDeucesDeck.Tests.EditMode
         [Test]
         public void RandomClicking_CanReachEveryMoveAndFinishGames()
         {
+            int godThrows = 0, afterHex = 0, betweenThrows = 0;
             for (int seed = 0; seed < 100; seed++)
             {
                 var random = new Random(seed);
                 GameSession session = null;
                 var controller = new GameTableController(
-                    () => session = GameSession.CreateNew(seed));
+                    _ => session = GameSession.CreateNew(seed));
                 controller.Press(TableAction.TwoPlayers);
                 bool isOpen = seed % 2 == 0;
                 if (isOpen)
                     controller.ToggleHands();
                 PlayerId? holder = null;
                 int clicks = 0;
+                TableScreen previous = TableScreen.None;
+                HandOfGodThrow lastThrow = null;
                 while (!controller.Display.Actions.Contains(TableAction.NewGame))
                 {
                     Assert.That(++clicks, Is.LessThan(20000), $"Seed {seed} did not finish.");
                     TableDisplay display = controller.Display;
+                    if (previous == TableScreen.HandOfGod && !lastThrow.IsTie)
+                    {
+                        // Only the defending DEUCED of this fight has been settled.
+                        bool IsLinked(DeucedPair pair) =>
+                            display.Table.Plays.Any(play => play.IsLinkedPair && play.PairId == pair.Id);
+                        HandOfGodDuel duel = lastThrow.Duel;
+                        if (IsLinked(duel.DefendingPair) || !IsLinked(duel.AttackingPair) ||
+                            !display.Actions.SequenceEqual(new[] { TableAction.Continue }))
+                            Assert.Fail($"Seed {seed} did not settle the defending DEUCED alone.");
+                        controller.Press(TableAction.Continue);
+                        display = controller.Display;
+                        if (duel.IsBeaten && IsLinked(duel.AttackingPair))
+                            Assert.Fail($"Seed {seed} did not settle the attacking DEUCED next.");
+                        if (duel.IsBeaten && display.Actions.Contains(TableAction.Continue))
+                            controller.Press(TableAction.Continue);
+                        display = controller.Display;
+                        if (display.Screen == TableScreen.HandOfGod)
+                            betweenThrows++;
+                    }
+                    if (display.Screen == TableScreen.HandOfGod)
+                    {
+                        lastThrow = display.HandOfGod;
+                        godThrows++;
+                        if (previous == TableScreen.Hex)
+                            afterHex++;
+                    }
+                    previous = display.Screen;
                     bool isPlainTurn = display.ActivePlayer.HasValue &&
                         !display.Actions.Contains(TableAction.Cancel);
                     if (isPlainTurn)
@@ -756,6 +905,9 @@ namespace TheDeucesDeck.Tests.EditMode
                 controller.Press(TableAction.Ready);
                 Assert.That(controller.Display.Status, Does.EndWith("'s turn: attack"));
             }
+            Assert.That(godThrows, Is.GreaterThan(0));
+            Assert.That(betweenThrows, Is.GreaterThan(0));
+            TestContext.WriteLine($"HAND OF GOD throws: {godThrows}, right after a HEX: {afterHex}, after another fight: {betweenThrows}");
         }
 
         private static void AssertOffersEveryMove(GameSession session, TableDisplay display)

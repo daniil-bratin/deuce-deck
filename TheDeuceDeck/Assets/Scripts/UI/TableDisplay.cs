@@ -17,7 +17,10 @@ namespace TheDeucesDeck.UI
         NewGame,
         PlayComputer,
         TwoPlayers,
-        Menu
+        Menu,
+        Settings,
+        DefaultSettings,
+        Done
     }
 
     /// <summary>A message with buttons that covers the table.</summary>
@@ -25,10 +28,12 @@ namespace TheDeucesDeck.UI
     {
         None,
         Start,
+        Settings,
         Roll,
         Pass,
         ConfirmNewGame,
         Hex,
+        HandOfGod,
         Won
     }
 
@@ -41,6 +46,17 @@ namespace TheDeucesDeck.UI
         public int Needed { get; internal set; }
         public int Rolled { get; internal set; }
         public bool Succeeded { get; internal set; }
+    }
+
+    /// <summary>One throw of both dice for HAND OF GOD, whose result is being shown.</summary>
+    public sealed class HandOfGodThrow
+    {
+        public HandOfGodDuel Duel { get; internal set; }
+        public PlayerId Defender { get; internal set; }
+        public PlayerId Attacker { get; internal set; }
+        public int DefenderRoll { get; internal set; }
+        public int AttackerRoll { get; internal set; }
+        public bool IsTie => DefenderRoll == AttackerRoll;
     }
 
     /// <summary>What the table should show and allow right now. Built by GameTableController.</summary>
@@ -57,7 +73,7 @@ namespace TheDeucesDeck.UI
         /// <summary>The setting that shows every card and skips the pass screen.</summary>
         public bool ShowBothHands { get; internal set; }
 
-        /// <summary>The players whose cards are face up. Empty on the start, roll and pass screens.</summary>
+        /// <summary>The players whose cards are face up. Empty on the screens that hide the table.</summary>
         public IReadOnlyCollection<PlayerId> VisibleHands { get; internal set; }
 
         /// <summary>The screen over the table. Its title is Status and its buttons are Actions.</summary>
@@ -71,10 +87,22 @@ namespace TheDeucesDeck.UI
         public HexRoll HexRoll { get; internal set; }
 
         /// <summary>
+        /// Set only on the HandOfGod screen. The table and log do not show the
+        /// result until the last Continue.
+        /// </summary>
+        public HandOfGodThrow HandOfGod { get; internal set; }
+
+        /// <summary>A message that would give the roll away, so it waits for the dice. May be null.</summary>
+        public string RollOutcome { get; internal set; }
+
+        /// <summary>
         /// The rolls of Player 1 and Player 2, in that order, for the first
         /// attack. Set only on the Roll screen.
         /// </summary>
         public IReadOnlyList<int> StartRolls { get; internal set; }
+
+        /// <summary>The rules of the current game, which the Settings screen changes.</summary>
+        public GameRules Rules { get; internal set; }
 
         /// <summary>True while the other player is being given the device.</summary>
         public bool IsPassing => Screen == TableScreen.Pass;

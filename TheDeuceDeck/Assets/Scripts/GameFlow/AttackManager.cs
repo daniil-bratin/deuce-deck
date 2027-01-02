@@ -530,23 +530,24 @@ namespace TheDeucesDeck.GameFlow
         }
 
         /// <summary>
-        /// Ends the attack when no card in hand or DEUCED pair on the table can beat
-        /// the latest play, or one of its cards.
+        /// The defender gives up and takes the cards, which ends the attack. Allowed
+        /// on any of their turns, even when they could beat the attack.
         /// </summary>
-        public void DefenderCannotBeat(PlayerId playerId)
+        public void TakeCards(PlayerId playerId)
         {
             RequirePhase(AttackPhase.AwaitingDefenderPlay);
             RequirePlayer(playerId, _gameState.CurrentDefender.Value, "defender");
 
-            PlayerState defender = _gameState.GetPlayer(playerId);
-            if (AttacksToBeat().All(attack => HasProperDefenceAvailable(defender, attack)))
-                throw new InvalidOperationException(
-                    "The defender still has a legal card or DEUCED defence.");
-
             EndAsSuccessful();
         }
 
-        public void ExecuteAutoHandOfGod()
+        /// <summary>Settles the open DEUCED fights and returns them in the order they were rolled for.</summary>
+        /// <param name="pairSettled">
+        /// Called with the fight after its defending pair is settled, and again
+        /// after its attacking pair is, if that one is beaten.
+        /// </param>
+        public IReadOnlyList<HandOfGodDuel> ExecuteAutoHandOfGod(
+            Action<HandOfGodDuel> pairSettled = null)
         {
             RequirePhase(AttackPhase.PendingAutoHandOfGod);
             if (_isExecutingAutoHandOfGod)
@@ -557,24 +558,28 @@ namespace TheDeucesDeck.GameFlow
             _isExecutingAutoHandOfGod = true;
             try
             {
-                List<AutoResolutionPlan> plans = BuildAutoResolutionPlans();
+                var duels = new List<HandOfGodDuel>();
+                List<AutoResolutionPlan> plans = BuildAutoResolutionPlans(duels);
                 Phase = AttackPhase.ResolvingAutoHandOfGod;
 
-                foreach (AutoResolutionPlan plan in plans)
+                for (int i = 0; i < plans.Count; i++)
                 {
+                    AutoResolutionPlan plan = plans[i];
                     _gameState.ResolveDeucedPairToNormalCard(
                         plan.DefendingPair.Id,
                         plan.SurvivingCard,
                         plan.ReturnedCard,
                         plan.ReturnedOwner);
+                    pairSettled?.Invoke(duels[i]);
 
                     if (!plan.Comparison.IsValidDefence)
                     {
                         EndAsSuccessful();
-                        return;
+                        return duels;
                     }
 
                     _resultApplier.Apply(_gameState, plan.Comparison);
+                    pairSettled?.Invoke(duels[i]);
                 }
 
                 if (_gameState.IsFuzzyState)
@@ -586,6 +591,7 @@ namespace TheDeucesDeck.GameFlow
                 _fuzzyComparisons.Clear();
                 _gameState.SetAttackOutcome(AttackOutcome.Failed);
                 Phase = AttackPhase.Ended;
+                return duels;
             }
             finally
             {
@@ -649,8 +655,7 @@ namespace TheDeucesDeck.GameFlow
             IReadOnlyList<Card?> attacks = AttacksToBeat();
             foreach (Card? attack in attacks)
                 AddDefencesAgainst(attack, attacks.Count > 1 ? attack : null, moves, defender);
-            if (attacks.Any(attack => !HasProperDefenceAvailable(defender, attack)))
-                moves.Add(GameMove.TakeCards(defender.Id));
+            moves.Add(GameMove.TakeCards(defender.Id));
         }
 
         private void AddDefencesAgainst(
@@ -749,7 +754,7 @@ namespace TheDeucesDeck.GameFlow
             Phase = AttackPhase.Ended;
         }
 
-        private List<AutoResolutionPlan> BuildAutoResolutionPlans()
+        private List<AutoResolutionPlan> BuildAutoResolutionPlans(List<HandOfGodDuel> duels)
         {
             var unresolvedPairs = new HashSet<DeucedPair>(_gameState.FuzzyPairs);
             var associatedPairs = new HashSet<DeucedPair>();
@@ -792,7 +797,8 @@ namespace TheDeucesDeck.GameFlow
             var plans = new List<AutoResolutionPlan>();
             foreach (FuzzyComparison comparison in comparisonsToResolve)
             {
-                bool defenderWon = RollAutoHandOfGodDuel();
+                List<(int Defender, int Attacker)> throws = RollAutoHandOfGodDuel();
+                bool defenderWon = throws[^1].Defender > throws[^1].Attacker;
                 PlayerId survivingOwner = defenderWon
                     ? _gameState.CurrentDefender.Value
                     : _gameState.CurrentAttacker.Value;
@@ -818,6 +824,12 @@ namespace TheDeucesDeck.GameFlow
                     returnedCard,
                     returnedOwner,
                     result));
+                duels.Add(new HandOfGodDuel(
+                    comparison.AttackingPair,
+                    comparison.DefendingPair,
+                    throws,
+                    survivingCard,
+                    result.IsValidDefence));
 
                 // Once a comparison fails, the attack has succeeded and the
                 // remaining ones are not rolled for.
@@ -828,18 +840,18 @@ namespace TheDeucesDeck.GameFlow
             return plans;
         }
 
-        private bool RollAutoHandOfGodDuel()
+        // Rolls until somebody wins.
+        private List<(int Defender, int Attacker)> RollAutoHandOfGodDuel()
         {
-            while (true)
+            var throws = new List<(int Defender, int Attacker)>();
+            do
             {
                 int defenderRoll = RollAutoHandOfGodD6();
                 int attackerRoll = RollAutoHandOfGodD6();
-
-                if (defenderRoll > attackerRoll)
-                    return true;
-                if (attackerRoll > defenderRoll)
-                    return false;
+                throws.Add((defenderRoll, attackerRoll));
             }
+            while (throws[^1].Defender == throws[^1].Attacker);
+            return throws;
         }
 
         private int RollAutoHandOfGodD6()

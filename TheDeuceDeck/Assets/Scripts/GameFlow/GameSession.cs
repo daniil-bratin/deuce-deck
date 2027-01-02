@@ -28,6 +28,8 @@ namespace TheDeucesDeck.GameFlow
         /// <summary>The setup rolls and which participant became Player 1.</summary>
         public GameSetupResult Setup { get; }
 
+        public GameRules Rules { get; }
+
         public int RoundNumber { get; private set; }
         public PlayerId Attacker { get; private set; }
         public PlayerId Defender { get; private set; }
@@ -71,20 +73,22 @@ namespace TheDeucesDeck.GameFlow
         public DeucedPair LatestAttackingPair => _attackManager.LatestAttackingPair;
 
         /// <param name="seed">Makes the shuffle and every die roll repeatable.</param>
-        public static GameSession CreateNew(int? seed = null)
+        /// <param name="rules">The standard rules if null.</param>
+        public static GameSession CreateNew(int? seed = null, GameRules rules = null)
         {
             var random = seed.HasValue ? new Random(seed.Value) : new Random();
-            return new GameSession(new DeckManager(random.Next), () => random.Next(1, 7));
+            return new GameSession(new DeckManager(random.Next), () => random.Next(1, 7), rules);
         }
 
-        public GameSession(DeckManager deckManager, Func<int> rollD6)
+        public GameSession(DeckManager deckManager, Func<int> rollD6, GameRules rules = null)
         {
             _rollD6 = rollD6 ?? throw new ArgumentNullException(nameof(rollD6));
-            Setup = new GameSetupManager(deckManager, rollD6).CreateNewGame();
+            Rules = rules ?? GameRules.Default;
+            Setup = new GameSetupManager(deckManager, rollD6, Rules).CreateNewGame();
             _state = Setup.GameState;
             _attackManager = new AttackManager(
                 _state, new CardComparisonEngine(), new ComparisonResultApplier(), RollAndReport);
-            _finalizationService = new AttackFinalizationService(new ReplenishmentManager(_state));
+            _finalizationService = new AttackFinalizationService(new ReplenishmentManager(_state, Rules));
             StartRound(_state.InitialAttacker.Value, _state.InitialDefender.Value);
         }
 
@@ -168,7 +172,7 @@ namespace TheDeucesDeck.GameFlow
                         move.Player, hex.Difficulty.Value, hex.Succeeded));
                     break;
                 case GameMoveType.TakeCards:
-                    _attackManager.DefenderCannotBeat(move.Player);
+                    _attackManager.TakeCards(move.Player);
                     break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(move));
@@ -177,7 +181,9 @@ namespace TheDeucesDeck.GameFlow
 
         private void ResolveAutoHandOfGod()
         {
-            _events.Add(GameEvent.AutoHandOfGodStarted());
+            Plays = AttackPlay.Capture(_attackManager.AttackHistory, _state);
+            GameEvent started = GameEvent.AutoHandOfGodStarted(CaptureTable());
+            _events.Add(started);
 
             // Each duel, and each re-roll of a tie, is defender first, then attacker.
             bool defenderRolls = false;
@@ -186,7 +192,11 @@ namespace TheDeucesDeck.GameFlow
                 defenderRolls = !defenderRolls;
                 return defenderRolls ? Defender : Attacker;
             };
-            ReportCardMoves(_attackManager.ExecuteAutoHandOfGod);
+            ReportCardMoves(() => started.Duels = _attackManager.ExecuteAutoHandOfGod(duel =>
+            {
+                Plays = AttackPlay.Capture(_attackManager.AttackHistory, _state);
+                duel.Tables = duel.Tables.Append(CaptureTable()).ToArray();
+            }));
         }
 
         private void EndRound()

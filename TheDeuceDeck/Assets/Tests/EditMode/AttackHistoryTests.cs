@@ -259,7 +259,7 @@ namespace TheDeucesDeck.Tests.EditMode
             _state.Player1.AddCard(C(CardRank.King)); // Keeps the game going.
             _manager.BeginAttack(PlayerId.Player1, PlayerId.Player2);
             _manager.PlayAttackingCard(PlayerId.Player1, first);
-            _manager.DefenderCannotBeat(PlayerId.Player2);
+            _manager.TakeCards(PlayerId.Player2);
             new AttackFinalizationService(new ReplenishmentManager(_state))
                 .FinalizeAttack(_manager);
 

@@ -245,7 +245,7 @@ namespace TheDeucesDeck.Tests.EditMode
             _manager.PlayDefendingDeucedPair(PlayerId.Player2, fuzzyDefence.Id);
             _manager.PlayAttackingCard(PlayerId.Player1, attackTwo);
 
-            _manager.DefenderCannotBeat(PlayerId.Player2);
+            _manager.TakeCards(PlayerId.Player2);
 
             Assert.That(_manager.Phase, Is.EqualTo(AttackPhase.Ended));
             Assert.That(_state.CurrentAttackOutcome, Is.EqualTo(AttackOutcome.Successful));
@@ -258,7 +258,7 @@ namespace TheDeucesDeck.Tests.EditMode
 
             Assert.That(_state.Player1.DeucedCards, Is.Empty);
             Assert.Throws<InvalidOperationException>(
-                () => _manager.DefenderCannotBeat(PlayerId.Player2));
+                () => _manager.TakeCards(PlayerId.Player2));
         }
 
         [Test]
@@ -299,11 +299,11 @@ namespace TheDeucesDeck.Tests.EditMode
         }
 
         [Test]
-        public void DefenderCannotBeat_EndsWithProvisionalSuccessfulOutcome()
+        public void TakeCards_EndsWithProvisionalSuccessfulOutcome()
         {
             BeginWithNormalAttack(C(CardRank.Ten), C(CardRank.Nine));
 
-            _manager.DefenderCannotBeat(PlayerId.Player2);
+            _manager.TakeCards(PlayerId.Player2);
 
             Assert.That(_manager.Phase, Is.EqualTo(AttackPhase.Ended));
             Assert.That(_state.CurrentAttackOutcome, Is.EqualTo(AttackOutcome.Successful));
@@ -311,13 +311,16 @@ namespace TheDeucesDeck.Tests.EditMode
         }
 
         [Test]
-        public void DefenderCannotBeat_RejectsCallWhenLegalDefenceExists()
+        public void TakeCards_IsAllowedWhenLegalDefenceExistsButOnlyOnTheDefendersTurn()
         {
             BeginWithNormalAttack(C(CardRank.Ten), C(CardRank.Jack));
 
-            Assert.Throws<InvalidOperationException>(() => _manager.DefenderCannotBeat(PlayerId.Player2));
-            Assert.That(_manager.Phase, Is.EqualTo(AttackPhase.AwaitingDefenderPlay));
+            Assert.Throws<InvalidOperationException>(() => _manager.TakeCards(PlayerId.Player1));
             Assert.That(_state.CurrentAttackOutcome, Is.Null);
+
+            _manager.TakeCards(PlayerId.Player2);
+            Assert.That(_manager.Phase, Is.EqualTo(AttackPhase.Ended));
+            Assert.That(_state.CurrentAttackOutcome, Is.EqualTo(AttackOutcome.Successful));
         }
 
         [Test]
@@ -386,7 +389,7 @@ namespace TheDeucesDeck.Tests.EditMode
         {
             _state.Player1.AddCard(C(CardRank.Six)); // Keeps the game going.
             BeginWithNormalAttack(C(CardRank.Ten), C(CardRank.Nine));
-            _manager.DefenderCannotBeat(PlayerId.Player2);
+            _manager.TakeCards(PlayerId.Player2);
             Assert.Throws<InvalidOperationException>(() =>
                 _manager.BeginAttack(PlayerId.Player2, PlayerId.Player1));
             new AttackFinalizationService(new ReplenishmentManager(_state))

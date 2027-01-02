@@ -51,7 +51,7 @@ namespace TheDeucesDeck.Tests.EditMode
         };
 
         private List<CardView> Cards(string area) =>
-            _root.Q(area).Query<CardView>().Where(card => !card.IsHalf || area == "play-area").ToList();
+            _root.Q(area).Query<CardView>().Where(card => !card.IsHalf || area is "play-area" or "screen-card").ToList();
 
         private List<VisualElement> Pairs(string hand) =>
             _root.Q(hand).Query<VisualElement>(className: "pair").ToList();
@@ -82,6 +82,21 @@ namespace TheDeucesDeck.Tests.EditMode
         }
 
         [Test]
+        public void PlayableDeucedCard_TakesTapsAsOnePiece()
+        {
+            TableDisplay display = Display(P1);
+            display.PlayablePairs = new[] { 1 };
+            _view.Render(display);
+
+            VisualElement pair = _root.Q("player-hand").Query(className: "playable").First();
+            Assert.That(pair.ClassListContains("pair"), Is.True);
+            Assert.That(pair.pickingMode, Is.EqualTo(PickingMode.Position));
+            List<VisualElement> parts = pair.Query<VisualElement>().Where(part => part != pair).ToList();
+            Assert.That(parts, Is.Not.Empty);
+            Assert.That(parts.All(part => part.pickingMode == PickingMode.Ignore), Is.True);
+        }
+
+        [Test]
         public void RollScreen_ShowsBothDice()
         {
             TableDisplay display = Display(P1);
@@ -95,6 +110,51 @@ namespace TheDeucesDeck.Tests.EditMode
                 Is.EqualTo(new[] { "Player 1", "Player 2" }));
             Assert.That(_root.Q<DieView>("screen-die").Value, Is.EqualTo(3));
             Assert.That(_root.Q<DieView>("screen-second-die").Value, Is.EqualTo(6));
+        }
+
+        [Test]
+        public void HandOfGodScreen_ShowsBothDiceWithTheirHalvesAndTheOutcome()
+        {
+            _view.Render(Display(P1));
+            Assert.That(_root.Q("screen-outcome").style.display.value, Is.EqualTo(DisplayStyle.None));
+
+            var attacking = new DeucedPair(2, C(CardRank.Six), P1, C(CardRank.Eight), P2);
+            var defending = new DeucedPair(1, C(CardRank.Ace), P1, C(CardRank.Seven), P2);
+            TableDisplay display = Display(P1);
+            display.Screen = TableScreen.HandOfGod;
+            display.HandOfGod = new HandOfGodThrow
+            {
+                Duel = new HandOfGodDuel(attacking, defending, new[] { (5, 2) }, C(CardRank.Seven), true),
+                Defender = P2, Attacker = P1, DefenderRoll = 5, AttackerRoll = 2
+            };
+            display.RollOutcome = "Outcome";
+            _view.Render(display);
+
+            VisualElement screen = _root.Q("screen");
+            Assert.That(screen.ClassListContains("screen--two-dice"), Is.True);
+            Assert.That(screen.ClassListContains("screen--over-table"), Is.True);
+            Assert.That(_root.Query<Label>(className: "screen__die-owner").ToList().Select(l => l.text),
+                Is.EqualTo(new[] { "Player 2: 7 of hearts", "Player 1: A of hearts" }));
+            Assert.That(_root.Q<DieView>("screen-die").Value, Is.EqualTo(5));
+            Assert.That(_root.Q<DieView>("screen-second-die").Value, Is.EqualTo(2));
+            Assert.That(Text("screen-outcome"), Is.EqualTo("Outcome"));
+
+            // The defending DEUCED is shown, and the half that lost has faded.
+            Assert.That(Cards("screen-card").Select(half => half.Card),
+                Is.EqualTo(new Card?[] { C(CardRank.Ace), C(CardRank.Seven) }));
+            Assert.That(Cards("screen-card").Select(half => half.ClassListContains("card--lost")),
+                Is.EqualTo(new[] { true, false }));
+            display.HandOfGod = new HandOfGodThrow
+            {
+                Duel = display.HandOfGod.Duel,
+                Defender = P2, Attacker = P1, DefenderRoll = 3, AttackerRoll = 3
+            };
+            _view.Render(display);
+            Assert.That(Cards("screen-card").Any(half => half.ClassListContains("card--lost")), Is.False);
+            Assert.That(_root.Q("screen-outcome").style.visibility.value, Is.EqualTo(Visibility.Visible));
+
+            _view.Render(Display(P1));
+            Assert.That(Cards("screen-card"), Is.Empty);
         }
 
         [Test]
@@ -222,7 +282,7 @@ namespace TheDeucesDeck.Tests.EditMode
         [Test]
         public void ButtonsAndHighlights_FollowTheDisplay()
         {
-            var controller = new GameTableController(() => _session);
+            var controller = new GameTableController(_ => _session);
             controller.Press(TableAction.TwoPlayers);
             controller.Press(TableAction.Ready);
             _view.Render(controller.Display);
@@ -237,10 +297,10 @@ namespace TheDeucesDeck.Tests.EditMode
         [Test]
         public void StartAndConfirmScreens_ShowTheirButtons()
         {
-            var controller = new GameTableController(() => _session);
+            var controller = new GameTableController(_ => _session);
             _view.Render(controller.Display);
             Assert.That(Text("screen-title"), Is.EqualTo("The Deuce's Deck"));
-            Assert.That(ScreenButtons(), Is.EqualTo(new[] { "Play the computer", "Two players" }));
+            Assert.That(ScreenButtons(), Is.EqualTo(new[] { "Play the computer", "Two players", "Settings" }));
             Assert.That(Cards("player-hand").All(card => card.Card == null), Is.True);
             Assert.That(_root.Q("screen").ClassListContains("screen--over-table"), Is.False);
 
@@ -260,7 +320,7 @@ namespace TheDeucesDeck.Tests.EditMode
         [Test]
         public void PassScreen_CoversTheTableAndNoHandIsReadable()
         {
-            var controller = new GameTableController(() => _session);
+            var controller = new GameTableController(_ => _session);
             controller.Press(TableAction.TwoPlayers);
             controller.Press(TableAction.Ready);
             controller.ClickCard(C(CardRank.Nine));

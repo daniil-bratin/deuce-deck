@@ -33,10 +33,18 @@ namespace TheDeucesDeck.UI
         private readonly VisualElement _screenActions;
         private readonly Button _screenHandsSwitch;
 
+        private readonly VisualElement _settings;
+        private readonly SettingRow _handSize;
+        private readonly SettingRow _deucedPairs;
+
         private readonly VisualElement _root;
         private readonly CardMover _mover;
         private readonly DieRoller _roller;
         private readonly DieRoller _secondRoller;
+        private readonly Label _dieOwner;
+        private readonly Label _secondDieOwner;
+        private readonly Label _rollOutcome;
+        private readonly VisualElement _screenCard;
         private object _shownRoll;
 
         private TableDisplay _display;
@@ -80,6 +88,34 @@ namespace TheDeucesDeck.UI
         public event Action HandsSwitchClicked;
         public event Action NewGameRequested;
 
+        /// <summary>Raised with 1 or -1 when a number on the Settings screen is changed.</summary>
+        public event Action<int> HandSizeClicked;
+        public event Action<int> DeucedPairsClicked;
+
+        /// <summary>A number with a button on each side.</summary>
+        private sealed class SettingRow
+        {
+            private readonly Button _less;
+            private readonly Label _value;
+            private readonly Button _more;
+
+            public SettingRow(VisualElement row, Action<int> onClick)
+            {
+                _less = Find<Button>(row, "less");
+                _value = Find<Label>(row, "value");
+                _more = Find<Button>(row, "more");
+                _less.clicked += () => onClick(-1);
+                _more.clicked += () => onClick(1);
+            }
+
+            public void Show(int value, int minimum, int maximum)
+            {
+                _value.text = value.ToString();
+                _less.SetEnabled(value > minimum);
+                _more.SetEnabled(value < maximum);
+            }
+        }
+
         public GameTableView(VisualElement root)
         {
             _root = root;
@@ -91,6 +127,10 @@ namespace TheDeucesDeck.UI
             _opponentName = Find<Label>(root, "opponent-name");
             _opponentHand = Find<CardStrip>(root, "opponent-hand");
             _status = Find<Label>(root, "status");
+            _dieOwner = Find<Label>(root, "screen-die-owner");
+            _secondDieOwner = Find<Label>(root, "screen-second-die-owner");
+            _rollOutcome = Find<Label>(root, "screen-outcome");
+            _screenCard = Find<VisualElement>(root, "screen-card");
             _play = Find<VisualElement>(root, "play-area");
             _playerName = Find<Label>(root, "player-name");
             _playerHand = Find<CardStrip>(root, "player-hand");
@@ -104,6 +144,11 @@ namespace TheDeucesDeck.UI
             _secondRoller = new DieRoller(Find<DieView>(root, "screen-second-die"));
             _screenActions = Find<VisualElement>(root, "screen-actions");
             _screenHandsSwitch = Find<Button>(root, "screen-hands-switch");
+            _settings = Find<VisualElement>(root, "settings");
+            _handSize = new SettingRow(Find<VisualElement>(root, "hand-size"),
+                difference => HandSizeClicked?.Invoke(difference));
+            _deucedPairs = new SettingRow(Find<VisualElement>(root, "deuced-pairs"),
+                difference => DeucedPairsClicked?.Invoke(difference));
             Find<Button>(root, "restart").clicked += () => NewGameRequested?.Invoke();
             _handsSwitch.clicked += () => HandsSwitchClicked?.Invoke();
             _screenHandsSwitch.clicked += () => HandsSwitchClicked?.Invoke();
@@ -133,10 +178,11 @@ namespace TheDeucesDeck.UI
             MoveCards(opponent);
         }
 
-        // The start, roll and pass screens hide the table completely. Movement waits
+        // The start, settings, roll and pass screens hide the table completely. Movement waits
         // until they are gone, so the next player sees what the last one did.
         private static bool ShowsTable(TableDisplay display) =>
-            display.Screen is not (TableScreen.Start or TableScreen.Roll or TableScreen.Pass);
+            display.Screen is not (TableScreen.Start or TableScreen.Settings or
+                TableScreen.Roll or TableScreen.Pass);
 
         private void RememberCards()
         {
@@ -367,23 +413,43 @@ namespace TheDeucesDeck.UI
 
             bool isOpen = _display.Screen != TableScreen.None;
             bool showsTable = _display.Screen is 
-                TableScreen.ConfirmNewGame or TableScreen.Hex or TableScreen.Won;
+                TableScreen.ConfirmNewGame or TableScreen.Hex or TableScreen.HandOfGod or TableScreen.Won;
             _screen.style.display = isOpen ? DisplayStyle.Flex : DisplayStyle.None;
             _screen.EnableInClassList("screen--over-table", showsTable);
-            _screenHandsSwitch.style.display = showsTable ? DisplayStyle.None : DisplayStyle.Flex;
+            _screenHandsSwitch.style.display = showsTable || _display.Screen == TableScreen.Settings
+                ? DisplayStyle.None
+                : DisplayStyle.Flex;
             _status.style.visibility = isOpen ? Visibility.Hidden : Visibility.Visible;
             RenderLabels(_screenMessages, _display.ScreenMessages, "screen__message");
+            RenderSettings();
             RollDice();
             RenderScreenTitle();
+        }
+
+        private void RenderSettings()
+        {
+            bool isOpen = _display.Screen == TableScreen.Settings;
+            _settings.style.display = isOpen ? DisplayStyle.Flex : DisplayStyle.None;
+            if (!isOpen)
+                return;
+
+            GameRules rules = _display.Rules;
+            _handSize.Show(rules.HandSize, GameRules.MinimumHandSize, GameRules.MaximumHandSize);
+            _deucedPairs.Show(rules.DeucedPairs, 0, rules.HandSize);
         }
 
         private void RollDice()
         {
             HexRoll hex = _display.HexRoll;
+            HandOfGodThrow god = _display.HandOfGod;
             IReadOnlyList<int> start = _display.StartRolls;
-            object roll = (object)hex ?? start;
+            object roll = (object)hex ?? (object)god ?? start;
             _screen.EnableInClassList("screen--dice", roll != null);
-            _screen.EnableInClassList("screen--two-dice", start != null);
+            _screen.EnableInClassList("screen--two-dice", start != null || god != null);
+            _screenCard.Clear();
+            _screenCard.style.display = god != null ? DisplayStyle.Flex : DisplayStyle.None;
+            if (god != null)
+                _screenCard.Add(CreatePair(god.Duel.DefendingPair, isPlayable: false));
             if (roll == _shownRoll)
                 return; // Still rolling, or already shown.
 
@@ -392,8 +458,17 @@ namespace TheDeucesDeck.UI
             _secondRoller.Cancel();
             if (hex != null)
                 _roller.Roll(hex.Rolled, RenderScreenTitle);
+            if (god != null)
+            {
+                _dieOwner.text = GameText.HandOfGodDie(god, god.Defender, _display.Names);
+                _secondDieOwner.text = GameText.HandOfGodDie(god, god.Attacker, _display.Names);
+                _roller.Roll(god.DefenderRoll, RenderScreenTitle);
+                _secondRoller.Roll(god.AttackerRoll, RenderScreenTitle);
+            }
             if (start != null)
             {
+                _dieOwner.text = "Player 1";
+                _secondDieOwner.text = "Player 2";
                 _roller.Roll(start[0], RenderScreenTitle);
                 _secondRoller.Roll(start[1], RenderScreenTitle);
             }
@@ -408,8 +483,18 @@ namespace TheDeucesDeck.UI
                 _screenTitle.text = _display.Status;
             else if (hex != null)
                 _screenTitle.text = GameText.HexRolling(hex.Player, _display.Names);
+            else if (_display.HandOfGod != null)
+                _screenTitle.text = GameText.HandOfGodRolling;
             else
                 _screenTitle.text = GameText.StartRolling;
+            // The half that lost the roll fades. After a tie both are still in the fight.
+            HandOfGodThrow god = _display.HandOfGod;
+            _screenCard.Query<CardView>().ForEach(half => half.EnableInClassList("card--lost",
+                !isRolling && god is { IsTie: false } && !half.Card.Equals(god.Duel.StayingCard)));
+            // Hidden rather than removed, so that the panel keeps its size.
+            _rollOutcome.text = _display.RollOutcome;
+            _rollOutcome.style.display = _display.RollOutcome == null ? DisplayStyle.None : DisplayStyle.Flex;
+            _rollOutcome.style.visibility = isRolling ? Visibility.Hidden : Visibility.Visible;
             _screenTitle.EnableInClassList("screen__title--success", !isRolling && hex?.Succeeded == true);
             _screenTitle.EnableInClassList("screen__title--failure", !isRolling && hex?.Succeeded == false);
             _screenActions.style.visibility = isRolling ? Visibility.Hidden : Visibility.Visible;
@@ -481,6 +566,10 @@ namespace TheDeucesDeck.UI
         private static void MakeClickable(VisualElement element, Action onClick)
         {
             element.AddToClassList("playable");
+            // One target for the whole card. A tap that touched one half of a DEUCED
+            // card and ended on the other would not count as a click.
+            element.Query<VisualElement>().Where(part => part != element)
+                .ForEach(part => part.pickingMode = PickingMode.Ignore);
             element.RegisterCallback<ClickEvent>(_ => onClick());
         }
 

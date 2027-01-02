@@ -58,7 +58,7 @@ namespace TheDeucesDeck.Tests.EditMode
             _state.Player2.AddCard(C(CardRank.Six));
             _manager.BeginAttack(P1, P2);
             _manager.PlayAttackingCard(P1, C(CardRank.Ace));
-            _manager.DefenderCannotBeat(P2);
+            _manager.TakeCards(P2);
 
             AssertWinner(FinalizeCurrentAttack(), P1);
             Assert.Throws<InvalidOperationException>(() => _manager.BeginAttack(P1, P2));
@@ -102,7 +102,7 @@ namespace TheDeucesDeck.Tests.EditMode
             _state.Player2.AddCard(C(CardRank.Six));
             _manager.BeginAttack(P1, P2);
             _manager.PlayAttackingCard(P1, C(CardRank.Ace));
-            _manager.DefenderCannotBeat(P2);
+            _manager.TakeCards(P2);
 
             AssertWinner(FinalizeCurrentAttack(), null);
             Assert.DoesNotThrow(() => _manager.BeginAttack(P1, P2));
@@ -119,7 +119,7 @@ namespace TheDeucesDeck.Tests.EditMode
             _state.Player2.AddCard(C(CardRank.Six));
             _manager.BeginAttack(P1, P2);
             _manager.PlayAttackingCard(P1, C(CardRank.Ace));
-            _manager.DefenderCannotBeat(P2);
+            _manager.TakeCards(P2);
 
             AssertWinner(FinalizeCurrentAttack(), null);
 
@@ -138,7 +138,7 @@ namespace TheDeucesDeck.Tests.EditMode
             _state.Player1.AddCard(attack);
             _manager.BeginAttack(P1, P2);
             _manager.PlayAttackingCard(P1, attack);
-            _manager.DefenderCannotBeat(P2);
+            _manager.TakeCards(P2);
 
             AssertWinner(FinalizeCurrentAttack(), null);
         }
@@ -178,7 +178,7 @@ namespace TheDeucesDeck.Tests.EditMode
             _state.Player2.AddCard(C(CardRank.Six));
             _manager.BeginAttack(P1, P2);
             _manager.PlayAttackingCard(P1, C(CardRank.Ace));
-            _manager.DefenderCannotBeat(P2);
+            _manager.TakeCards(P2);
             var service = new AttackFinalizationService(new ReplenishmentManager(_state));
 
             AttackFinalizationResult first = service.FinalizeAttack(_manager);

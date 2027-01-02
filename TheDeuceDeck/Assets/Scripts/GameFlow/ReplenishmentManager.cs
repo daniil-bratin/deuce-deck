@@ -46,13 +46,15 @@ namespace TheDeucesDeck.GameFlow
     public sealed class ReplenishmentManager
     {
         private readonly GameState _gameState;
+        private readonly GameRules _rules;
 
         internal GameState GameState => _gameState;
 
-        public ReplenishmentManager(GameState gameState)
+        public ReplenishmentManager(GameState gameState, GameRules rules = null)
         {
             _gameState = gameState ??
                 throw new ArgumentNullException(nameof(gameState));
+            _rules = rules ?? GameRules.Default;
         }
 
         public ReplenishmentResult ReplenishAfterAttack(
@@ -82,7 +84,7 @@ namespace TheDeucesDeck.GameFlow
             // Linked pairs in hand count too. Every pair is always in both hands.
             int existingPairs = _gameState.TableDeucedPairs.Count +
                 _gameState.Player1.DeucedCards.Count;
-            int missingPairs = Math.Max(0, GameRules.DeucedPairs - existingPairs);
+            int missingPairs = Math.Max(0, _rules.DeucedPairs - existingPairs);
             int newPairs = Math.Min(missingPairs, _gameState.DrawPileCount / 2);
             DeucedMaintenanceStatus deucedStatus =
                 missingPairs == 0
@@ -96,8 +98,8 @@ namespace TheDeucesDeck.GameFlow
             int defenderCountBeforeDraws = newPairs +
                 _gameState.GetPlayerCardCountIncludingTableDeucedParticipation(defender);
 
-            int attackerNeeded = Math.Max(0, GameRules.HandSize - attackerCountBeforeDraws);
-            int defenderNeeded = Math.Max(0, GameRules.HandSize - defenderCountBeforeDraws);
+            int attackerNeeded = Math.Max(0, _rules.HandSize - attackerCountBeforeDraws);
+            int defenderNeeded = Math.Max(0, _rules.HandSize - defenderCountBeforeDraws);
             int availableAfterPairs = _gameState.DrawPileCount - 2 * newPairs;
             int attackerDrawCount = Math.Min(attackerNeeded, availableAfterPairs);
             int defenderDrawCount = Math.Min(

@@ -11,6 +11,12 @@ namespace TheDeucesDeck.UI
     {
         public const string Title = "The Deuce's Deck";
         public const string Introduction = "A card game for two players";
+        public const string Settings = "Settings";
+        public const string SettingsNote = "A DEUCED counts as one card in both hands";
+
+        public static string RulesSummary(GameRules rules) =>
+            $"{rules.HandSize} cards in hand, {(rules.DeucedPairs == 0 ? "no" : rules.DeucedPairs.ToString())} DEUCED";
+
         public const string ConfirmNewGame = "Start a new game?";
         public const string ConfirmNewGameWarning = "The current game will be lost.";
 
@@ -77,6 +83,39 @@ namespace TheDeucesDeck.UI
                 : $"Needs {hex.Needed}: a die cannot reach it"
         };
 
+        public const string HandOfGodRolling = "HAND OF GOD";
+
+        /// <summary>Names the player and the half of the defending DEUCED they roll for.</summary>
+        public static string HandOfGodDie(HandOfGodThrow roll, PlayerId player, PlayerNames names = default)
+        {
+            DeucedPair pair = roll.Duel.DefendingPair;
+            Card half = pair.FirstOwner == player ? pair.FirstHalf : pair.SecondHalf;
+            return $"{names[player]}: {CardName(half)}";
+        }
+
+        public static string HandOfGodResult(HandOfGodThrow roll, PlayerNames names = default)
+        {
+            if (roll.IsTie)
+                return $"{roll.DefenderRoll} to {roll.AttackerRoll}: a tie";
+            return roll.DefenderRoll > roll.AttackerRoll
+                ? $"{names[roll.Defender]} won {roll.DefenderRoll} to {roll.AttackerRoll}"
+                : $"{names[roll.Attacker]} won {roll.AttackerRoll} to {roll.DefenderRoll}";
+        }
+
+        public static string HandOfGodOutcome(HandOfGodThrow roll) => roll.IsTie
+            ? "Both roll again"
+            : $"{CardName(roll.Duel.StayingCard)} {(roll.Duel.IsBeaten ? "beats" : "cannot beat")} " +
+                $"the DEUCED {Halves(roll.Duel.AttackingPair)}";
+
+        public static IReadOnlyList<string> HandOfGodDetails(HandOfGodThrow roll) => new[]
+        {
+            $"DEUCED {Halves(roll.Duel.DefendingPair)} defends against DEUCED {Halves(roll.Duel.AttackingPair)}",
+            "The higher roll decides which half defends"
+        };
+
+        private static string Halves(DeucedPair pair) =>
+            $"{Rank(pair.FirstHalf.Rank)}/{Rank(pair.SecondHalf.Rank)}";
+
         public static string Button(TableAction action) => action switch
         {
             TableAction.Beaten => "Beaten",
@@ -90,6 +129,9 @@ namespace TheDeucesDeck.UI
             TableAction.PlayComputer => "Play the computer",
             TableAction.TwoPlayers => "Two players",
             TableAction.Menu => "Menu",
+            TableAction.Settings => "Settings",
+            TableAction.DefaultSettings => "Defaults",
+            TableAction.Done => "Done",
             _ => throw new ArgumentOutOfRangeException(nameof(action))
         };
 
@@ -161,7 +203,7 @@ namespace TheDeucesDeck.UI
                 GameMoveType.DefendWithCard or GameMoveType.DefendWithPair =>
                     $"{player} defends with {target}{against}",
                 GameMoveType.StopAttack => $"{player} says: beaten",
-                GameMoveType.TakeCards => $"{player} cannot beat the attack",
+                GameMoveType.TakeCards => $"{player} stops defending",
                 GameMoveType.Hex => $"{player} tries HEX with {target}{against}",
                 _ => throw new ArgumentOutOfRangeException(nameof(move))
             };

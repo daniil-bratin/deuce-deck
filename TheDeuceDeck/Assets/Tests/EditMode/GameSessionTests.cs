@@ -45,7 +45,7 @@ namespace TheDeucesDeck.Tests.EditMode
         }
 
         [Test]
-        public void DefenderMoves_OfferOnlyWinningCardsAndPairs()
+        public void DefenderMoves_OfferWinningCardsAndPairsAndTakingTheCards()
         {
             GameSession session = StackedSession();
             session.Play(GameMove.AttackWithCard(P1, C(CardRank.Nine)));
@@ -53,7 +53,8 @@ namespace TheDeucesDeck.Tests.EditMode
             Assert.That(session.ActivePlayer, Is.EqualTo(P2));
             Assert.That(session.LegalMoves, Is.EquivalentTo(
                 session.GetHand(P2).Select(card => GameMove.DefendWithCard(P2, card))
-                    .Append(GameMove.DefendWithPair(P2, 1)))); // Only the Ace half beats a Nine.
+                    .Append(GameMove.DefendWithPair(P2, 1)) // Only the Ace half beats a Nine.
+                    .Append(GameMove.TakeCards(P2))));
         }
 
         [Test]
@@ -162,6 +163,21 @@ namespace TheDeucesDeck.Tests.EditMode
             Assert.That(session.FuzzyPairs, Is.Empty);
             Assert.That(session.GetHand(P1), Does.Contain(C(CardRank.Ace)));
             Assert.That(session.Attacker, Is.EqualTo(P2));
+
+            GameEvent started = events.Single(e => e.Type == GameEventType.AutoHandOfGodStarted);
+            Assert.That(started.Table.Plays.Select(play => play.IsLinkedPair), Is.EqualTo(new[] { true, true }));
+            HandOfGodDuel duel = started.Duels.Single();
+            Assert.That(duel.AttackingPair.Id, Is.EqualTo(2));
+            Assert.That(duel.DefendingPair.Id, Is.EqualTo(1));
+            Assert.That(duel.Throws, Is.EqualTo(new[] { (3, 3), (5, 2) }));
+            Assert.That(duel.StayingCard, Is.EqualTo(C(CardRank.Seven, CardSuit.Diamonds)));
+            Assert.That(duel.IsBeaten, Is.True);
+
+            // The defending pair is settled first, then the attacking one.
+            Assert.That(duel.Tables.Select(t => t.Plays.Count(play => play.IsLinkedPair)),
+                Is.EqualTo(new[] { 1, 0 }));
+            Assert.That(duel.Tables[0].Plays[0].IsLinkedPair, Is.True);
+            Assert.That(duel.Tables[0].GetHand(P1), Does.Contain(C(CardRank.Ace)));
         }
 
         [Test]

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using TheDeucesDeck.Core;
 
 namespace TheDeucesDeck.GameFlow
@@ -10,7 +11,10 @@ namespace TheDeucesDeck.GameFlow
         DiceRolled,
         /// <summary>Uses Player, Value (the difficulty) and Succeeded (the attack was beaten).</summary>
         HexResolved,
-        /// <summary>Automatic HAND OF GOD begins; its rolls and card moves follow.</summary>
+        /// <summary>
+        /// Automatic HAND OF GOD begins. Uses Duels and Table (as it was before
+        /// them). Its rolls and card moves follow.
+        /// </summary>
         AutoHandOfGodStarted,
         /// <summary>Uses Card, From and To.</summary>
         CardMoved,
@@ -68,6 +72,7 @@ namespace TheDeucesDeck.GameFlow
         public CardLocation? To { get; private set; }
         public AttackOutcome? Outcome { get; private set; }
         public TableSnapshot Table { get; private set; }
+        public IReadOnlyList<HandOfGodDuel> Duels { get; internal set; }
 
         private GameEvent(GameEventType type)
         {
@@ -84,7 +89,8 @@ namespace TheDeucesDeck.GameFlow
             new(GameEventType.HexResolved)
                 { Player = player, Value = difficulty, Succeeded = succeeded };
 
-        internal static GameEvent AutoHandOfGodStarted() => new(GameEventType.AutoHandOfGodStarted);
+        internal static GameEvent AutoHandOfGodStarted(TableSnapshot table) =>
+            new(GameEventType.AutoHandOfGodStarted) { Table = table };
 
         internal static GameEvent CardMoved(Card card, CardLocation from, CardLocation to) =>
             new(GameEventType.CardMoved) { Card = card, From = from, To = to };

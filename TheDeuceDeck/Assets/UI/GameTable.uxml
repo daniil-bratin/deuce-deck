@@ -35,14 +35,30 @@
                 <ui:VisualElement class="screen__dice">
                     <ui:VisualElement class="screen__die">
                         <deuce:DieView name="screen-die" />
-                        <ui:Label text="Player 1" class="screen__die-owner" />
+                        <ui:Label name="screen-die-owner" class="screen__die-owner" />
                     </ui:VisualElement>
+                    <ui:VisualElement name="screen-card" class="screen__card" />
                     <ui:VisualElement class="screen__die screen__die--second">
                         <deuce:DieView name="screen-second-die" />
-                        <ui:Label text="Player 2" class="screen__die-owner" />
+                        <ui:Label name="screen-second-die-owner" class="screen__die-owner" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement name="settings">
+                    <ui:VisualElement name="hand-size" class="setting">
+                        <ui:Label text="Cards in hand" class="setting__name" />
+                        <ui:Button name="less" text="-" class="setting__button" />
+                        <ui:Label name="value" class="setting__value" />
+                        <ui:Button name="more" text="+" class="setting__button" />
+                    </ui:VisualElement>
+                    <ui:VisualElement name="deuced-pairs" class="setting">
+                        <ui:Label text="DEUCED cards" class="setting__name" />
+                        <ui:Button name="less" text="-" class="setting__button" />
+                        <ui:Label name="value" class="setting__value" />
+                        <ui:Button name="more" text="+" class="setting__button" />
                     </ui:VisualElement>
                 </ui:VisualElement>
                 <ui:VisualElement name="screen-messages" />
+                <ui:Label name="screen-outcome" class="screen__message screen__outcome" />
                 <ui:VisualElement name="screen-actions" class="actions screen__actions" />
                 <ui:Button name="screen-hands-switch" class="quiet-button" />
             </ui:VisualElement>
